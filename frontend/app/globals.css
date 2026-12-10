@@ -47,6 +47,13 @@
   --color-danger: var(--danger);
   --color-info: var(--info);
 
+  --color-viz-online: var(--viz-online);
+  --color-viz-offline: var(--viz-offline);
+  --color-viz-easy: var(--viz-easy);
+  --color-viz-medium: var(--viz-medium);
+  --color-viz-hard: var(--viz-hard);
+  --color-viz-neutral: var(--viz-neutral);
+
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -124,6 +131,20 @@
   --chart-3: oklch(0.75 0.12 210);
   --chart-4: var(--success);
   --chart-5: var(--warning);
+
+  /*
+   * Data-viz roles. Validated with the dataviz palette checker on the card surface (#101215):
+   * online/offline pair passes CVD (ΔE 20.4) and normal-vision (ΔE 21.9) checks; the
+   * difficulty ramp is one hue, monotone in lightness. Blue + indigo FAILED (ΔE 3.4), so
+   * indigo is never used as a second data series.
+   */
+  --viz-online: #398afe;
+  --viz-offline: #00a888;
+  --viz-easy: #a8d0ff;
+  --viz-medium: #5b9bff;
+  --viz-hard: #2a5fd0;
+  --viz-neutral: oklch(0.36 0.012 265); /* "awaiting review" / unfilled */
+  --viz-grid: oklch(1 0 0 / 6%);
 
   /* sidebar */
   --sidebar: var(--surface);

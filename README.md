@@ -12,7 +12,7 @@ investigate suspected leaks.
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Project setup, API ↔ UI connection, database, design system, navigation | ✅ Done |
-| 2 | Command Centre dashboard | Planned |
+| 2 | Command Centre dashboard | ✅ Done |
 | 3 | Question Vault, uploads, OCR, duplicate detection | Planned |
 | 4 | Intelligent Paper Generator and validation | Planned |
 | 5 | Trustee Approval and WhatsApp notifications | Planned |
@@ -72,6 +72,14 @@ All data is synthetic and generated deterministically by `backend/sample_data/se
   reasoning, computing, finance) and mixed easy / medium / hard difficulty
 - 5 trustees; release requires ≥ 3 distinct approvals
 - A hash-chained audit log (each entry stores the SHA-256 of the previous one)
+
+## Live vs demo data
+
+The Command Centre reads **live** figures from `GET /api/dashboard/summary` (centres, question bank,
+setters, difficulty, trustee identities). Sections that depend on modules not built yet — the current
+examination, trustee decisions, security activity, alerts and header notifications — use a **demo
+scenario** from `frontend/services/demo/exam-scenario.ts`. Every such section carries a "Demo" badge
+in the UI, and each part is replaced by real data when its phase is delivered.
 
 ## Project layout
 

@@ -1,11 +1,11 @@
 import {
-  Activity,
   BellRing,
   FileStack,
   Fingerprint,
   HardDriveDownload,
   LayoutDashboard,
   ScrollText,
+  Settings,
   ShieldCheck,
   Vault,
   type LucideIcon,
@@ -19,11 +19,15 @@ export interface NavItem {
   icon: LucideIcon;
   /** One-line description shown in page headers and placeholders. */
   description: string;
-  /** Build phase that delivers this module. */
+  /** Module number from the KAVACH plan (1–8). Undefined for platform pages. */
+  module?: number;
+  /** Build phase that delivers this page. */
   phase: number;
   status: ModuleStatus;
   /** Planned capabilities, listed on the placeholder page until the module is built. */
   capabilities: string[];
+  /** Extra words that should match this page in search. */
+  keywords?: string[];
 }
 
 export interface NavSection {
@@ -39,15 +43,12 @@ export const NAV_SECTIONS: NavSection[] = [
         title: "Command Centre",
         href: "/",
         icon: LayoutDashboard,
-        description: "Live view of centres, question bank, approvals, alerts and audit activity.",
+        description: "Live view of centres, question bank, approvals, alerts and security activity.",
+        module: 1,
         phase: 2,
-        status: "planned",
-        capabilities: [
-          "Centre readiness across 400 online and 100 offline centres",
-          "Setter and question-bank progress",
-          "Pending trustee approvals and security alerts",
-          "Live audit activity feed",
-        ],
+        status: "live",
+        capabilities: [],
+        keywords: ["dashboard", "home", "overview", "readiness"],
       },
     ],
   },
@@ -59,6 +60,7 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/questions",
         icon: Vault,
         description: "Author, import and review questions with OCR and duplicate detection.",
+        module: 2,
         phase: 3,
         status: "planned",
         capabilities: [
@@ -67,12 +69,14 @@ export const NAV_SECTIONS: NavSection[] = [
           "Exact and near-duplicate detection",
           "Review and approval workflow",
         ],
+        keywords: ["questions", "ocr", "upload", "setters", "duplicates"],
       },
       {
         title: "Paper Generator",
         href: "/papers",
         icon: FileStack,
         description: "Assemble rule-compliant 90-question papers and export them as PDF.",
+        module: 3,
         phase: 4,
         status: "planned",
         capabilities: [
@@ -81,12 +85,14 @@ export const NAV_SECTIONS: NavSection[] = [
           "Balanced difficulty and duplicate prevention",
           "Validation report and PDF export",
         ],
+        keywords: ["paper", "generate", "pdf", "validation"],
       },
       {
-        title: "Trustee Approval",
+        title: "Trustee Approvals",
         href: "/approvals",
         icon: ShieldCheck,
         description: "Release papers only after three distinct trustees approve the exact hash.",
+        module: 4,
         phase: 5,
         status: "planned",
         capabilities: [
@@ -95,19 +101,7 @@ export const NAV_SECTIONS: NavSection[] = [
           "Approval bound to the paper's SHA-256 hash",
           "Full approval history",
         ],
-      },
-      {
-        title: "Notifications",
-        href: "/notifications",
-        icon: BellRing,
-        description: "WhatsApp alerts that send trustees to the portal — never approve by message.",
-        phase: 5,
-        status: "planned",
-        capabilities: [
-          "Twilio WhatsApp Sandbox notifications",
-          "Clearly labelled simulation mode when Twilio is not configured",
-          "Delivery log per trustee",
-        ],
+        keywords: ["trustee", "approve", "hash", "release"],
       },
     ],
   },
@@ -119,6 +113,7 @@ export const NAV_SECTIONS: NavSection[] = [
         href: "/offline-vault",
         icon: HardDriveDownload,
         description: "Encrypted, centre-bound paper packages that open offline at exam time.",
+        module: 6,
         phase: 6,
         status: "planned",
         capabilities: [
@@ -127,12 +122,14 @@ export const NAV_SECTIONS: NavSection[] = [
           "Local verification and offline opening (PWA + IndexedDB)",
           "Local audit records synced back later",
         ],
+        keywords: ["offline", "encryption", "package", "centre", "token"],
       },
       {
         title: "Paper DNA",
         href: "/leak-detection",
         icon: Fingerprint,
         description: "Centre-specific variants and similarity analysis to trace suspected leaks.",
+        module: 7,
         phase: 7,
         status: "planned",
         capabilities: [
@@ -141,12 +138,14 @@ export const NAV_SECTIONS: NavSection[] = [
           "Similarity ranking of likely originating centres",
           "Forensic report — investigative leads, not proof",
         ],
+        keywords: ["leak", "forensics", "investigation", "dna", "variant"],
       },
       {
         title: "Audit Logs",
         href: "/audit",
         icon: ScrollText,
         description: "Tamper-evident, hash-chained record of every sensitive action.",
+        module: 8,
         phase: 8,
         status: "planned",
         capabilities: [
@@ -155,29 +154,50 @@ export const NAV_SECTIONS: NavSection[] = [
           "Investigations",
           "Hash-chain integrity check",
         ],
+        keywords: ["audit", "log", "history", "chain"],
       },
     ],
   },
 ];
 
-export const SYSTEM_ITEM: NavItem = {
-  title: "System Status",
-  href: "/system",
-  icon: Activity,
-  description: "API health, database, audit-chain integrity and the KAVACH interface kit.",
-  phase: 1,
-  status: "live",
-  capabilities: [],
+/** Reached from the header bell, not the sidebar. */
+export const NOTIFICATIONS_ITEM: NavItem = {
+  title: "Notifications",
+  href: "/notifications",
+  icon: BellRing,
+  description: "WhatsApp alerts that send trustees to the portal — never approve by message.",
+  module: 5,
+  phase: 5,
+  status: "planned",
+  capabilities: [
+    "Twilio WhatsApp Sandbox notifications",
+    "Clearly labelled simulation mode when Twilio is not configured",
+    "Delivery log per trustee",
+  ],
+  keywords: ["whatsapp", "twilio", "alerts", "messages"],
 };
 
-export const ALL_NAV_ITEMS: NavItem[] = [...NAV_SECTIONS.flatMap((s) => s.items), SYSTEM_ITEM];
+export const SETTINGS_ITEM: NavItem = {
+  title: "Settings",
+  href: "/settings",
+  icon: Settings,
+  description: "Platform health, examination rules, integrations and the KAVACH interface kit.",
+  phase: 2,
+  status: "live",
+  capabilities: [],
+  keywords: ["system", "status", "health", "rules", "api", "integrations"],
+};
+
+export const ALL_NAV_ITEMS: NavItem[] = [...NAV_SECTIONS.flatMap((s) => s.items), NOTIFICATIONS_ITEM, SETTINGS_ITEM];
+
+const matches = (pathname: string, href: string) =>
+  href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
 
 export function findNavItem(pathname: string): { item?: NavItem; section?: string } {
-  if (pathname === SYSTEM_ITEM.href) return { item: SYSTEM_ITEM, section: "Platform" };
+  if (matches(pathname, SETTINGS_ITEM.href)) return { item: SETTINGS_ITEM, section: "Platform" };
+  if (matches(pathname, NOTIFICATIONS_ITEM.href)) return { item: NOTIFICATIONS_ITEM, section: "Exam lifecycle" };
   for (const section of NAV_SECTIONS) {
-    const item = section.items.find((i) =>
-      i.href === "/" ? pathname === "/" : pathname === i.href || pathname.startsWith(i.href + "/"),
-    );
+    const item = section.items.find((i) => matches(pathname, i.href));
     if (item) return { item, section: section.label };
   }
   return {};

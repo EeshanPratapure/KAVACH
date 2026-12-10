@@ -60,6 +60,10 @@ KAVACH/
 - shadcn style is `base-nova` (Base UI, not Radix): compose with the `render` prop, not `asChild`. `DropdownMenuLabel` must sit inside `DropdownMenuGroup`.
 - React lint forbids synchronous `setState` in effects — set state from promise callbacks/subscriptions.
 - SQLite returns naive datetimes; response schemas use `UtcDatetime` so the browser gets UTC.
+- Dashboard data flows `services/api.ts` (live) + `services/demo/` (sample) → `services/dashboard.ts` (view model) → `components/dashboard/*`. Components never hard-code data; any demo value is typed `source: "demo"` and shown with `<SourceBadge>`. When a module ships, replace its demo function with an API call.
+- Chart colours are validated tokens in `globals.css` (`--viz-online` blue, `--viz-offline` teal, `--viz-easy/medium/hard` ramp, `--viz-neutral`). Blue + indigo failed the colour-blindness check — never use indigo as a second data series. Status colours (success/warning/danger) are for state only, always with an icon + label.
+- Grids that must shrink on phones need `grid-cols-1` (implicit grid tracks grow to content width).
+- On Windows, `uvicorn --reload` sometimes keeps serving old routes after a change; restart the server if a new endpoint returns 404.
 - Shared UI lives in `components/kavach/`: `PageHeader`, `SectionCard`, `StatCard`, `StatusBadge`, `HashDisplay`, `EmptyState`, `ApiErrorState`, `ModulePlaceholder`, `FadeIn`/`Stagger`/`AnimatedNumber`. When a module is built, set its `status` to `"live"` in `lib/navigation.ts`.
 
 ## Design system (highest priority)

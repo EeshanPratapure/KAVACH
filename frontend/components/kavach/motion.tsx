@@ -63,9 +63,6 @@ export function AnimatedNumber({ value, format }: { value: number; format?: (n: 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run only when the number changes
   }, [value, reduce]);
 
-  return (
-    <span ref={ref} className="tabular-nums">
-      {fmt(0)}
-    </span>
-  );
+  // Proportional figures: large standalone numbers look loose with tabular-nums.
+  return <span ref={ref}>{fmt(0)}</span>;
 }

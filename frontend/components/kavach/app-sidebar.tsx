@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { NAV_SECTIONS, SYSTEM_ITEM, type NavItem } from "@/lib/navigation";
+import { NAV_SECTIONS, SETTINGS_ITEM, type NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 import { BackendStatusDot } from "./backend-status";
@@ -129,8 +129,8 @@ function SidebarBody({
       ))}
       <div className="mt-auto flex flex-col gap-0.5">
         <NavLink
-          item={SYSTEM_ITEM}
-          active={isActive(pathname, SYSTEM_ITEM.href)}
+          item={SETTINGS_ITEM}
+          active={isActive(pathname, SETTINGS_ITEM.href)}
           collapsed={collapsed}
           layoutGroup={layoutGroup}
           onNavigate={onNavigate}

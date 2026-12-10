@@ -1,4 +1,4 @@
-import type { HealthResponse, OverviewResponse } from "@/lib/types";
+import type { DashboardSummary, HealthResponse, OverviewResponse } from "@/lib/types";
 
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -47,4 +47,5 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutM
 export const api = {
   health: () => apiFetch<HealthResponse>("/api/health"),
   overview: () => apiFetch<OverviewResponse>("/api/system/overview"),
+  dashboard: () => apiFetch<DashboardSummary>("/api/dashboard/summary"),
 };

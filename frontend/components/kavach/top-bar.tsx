@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BookOpenText, ChevronRight, Menu } from "lucide-react";
+import { BookOpenText, ChevronRight, Menu, Settings } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -13,12 +13,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { findNavItem } from "@/lib/navigation";
+import { findNavItem, SETTINGS_ITEM } from "@/lib/navigation";
 import { API_BASE_URL } from "@/services/api";
 
 import { BackendStatusBadge } from "./backend-status";
+import { CommandSearch } from "./command-search";
+import { NotificationsMenu } from "./notifications-menu";
 import { useSidebar } from "./providers";
-import { StatusBadge } from "./status-badge";
 
 export function TopBar() {
   const pathname = usePathname();
@@ -38,47 +39,46 @@ export function TopBar() {
       </button>
 
       <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
-        <span className="hidden text-subtle sm:inline">KAVACH</span>
+        <span className="hidden text-subtle lg:inline">KAVACH</span>
         {section && (
           <>
-            <ChevronRight className="hidden size-3.5 text-subtle/60 sm:inline" />
-            <span className="hidden truncate text-subtle sm:inline">{section}</span>
+            <ChevronRight className="hidden size-3.5 text-subtle/60 lg:inline" />
+            <span className="hidden truncate text-subtle lg:inline">{section}</span>
           </>
         )}
         {item && (
           <>
-            <ChevronRight className="hidden size-3.5 text-subtle/60 sm:inline" />
+            <ChevronRight className="hidden size-3.5 text-subtle/60 lg:inline" />
             <span className="truncate font-medium text-foreground">{item.title}</span>
           </>
         )}
       </nav>
 
-      <div className="ml-auto flex items-center gap-2">
-        <StatusBadge tone="indigo" className="hidden lg:inline-flex">
-          Hackathon prototype
-        </StatusBadge>
-        <BackendStatusBadge className="hidden sm:inline-flex" />
+      <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+        <CommandSearch />
+        <BackendStatusBadge className="hidden xl:inline-flex" />
+        <NotificationsMenu />
 
         <DropdownMenu>
           <DropdownMenuTrigger
-            className="ml-1 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ml-1 flex items-center gap-2.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Account menu"
           >
             <Avatar className="size-8 ring-1 ring-border">
               <AvatarFallback className="bg-surface-raised text-[11px] font-medium text-muted-foreground">EC</AvatarFallback>
             </Avatar>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={8} className="w-60">
+          <DropdownMenuContent align="end" sideOffset={8} className="w-64">
             <DropdownMenuGroup>
               <DropdownMenuLabel className="flex flex-col gap-0.5 py-2">
                 <span className="text-sm font-medium text-foreground">Exam Controller</span>
-                <span className="text-xs font-normal text-subtle">Demo operator · no sign-in yet</span>
+                <span className="text-xs font-normal text-subtle">Demo operator · sign-in arrives in Phase 5</span>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => router.push("/system")}>
-              <Activity />
-              System status
+            <DropdownMenuItem onClick={() => router.push(SETTINGS_ITEM.href)}>
+              <Settings />
+              Settings &amp; system status
             </DropdownMenuItem>
             <DropdownMenuItem render={<a href={`${API_BASE_URL}/docs`} target="_blank" rel="noreferrer" />}>
               <BookOpenText />

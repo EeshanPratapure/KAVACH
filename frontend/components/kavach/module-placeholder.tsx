@@ -14,13 +14,12 @@ import { StatusBadge } from "./status-badge";
 export function ModulePlaceholder({ href }: { href: string }) {
   const item = ALL_NAV_ITEMS.find((i) => i.href === href);
   if (!item) return null;
-  const index = ALL_NAV_ITEMS.indexOf(item) + 1;
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
         icon={item.icon}
-        eyebrow={`Module ${String(index).padStart(2, "0")}`}
+        eyebrow={item.module ? `Module ${String(item.module).padStart(2, "0")}` : undefined}
         title={item.title}
         description={item.description}
         actions={

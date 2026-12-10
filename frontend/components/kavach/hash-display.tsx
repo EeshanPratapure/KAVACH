@@ -37,7 +37,7 @@ export function HashDisplay({ value, head = 10, tail = 8, label, className }: Ha
         className,
       )}
     >
-      {label && <span className="text-[11px] font-medium text-subtle">{label}</span>}
+      {label && <span className="shrink-0 text-[11px] font-medium whitespace-nowrap text-subtle">{label}</span>}
       <Tooltip>
         <TooltipTrigger render={<span className="truncate font-mono text-xs text-muted-foreground" />}>
           {short}
