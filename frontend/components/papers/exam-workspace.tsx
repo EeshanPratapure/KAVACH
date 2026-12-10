@@ -37,6 +37,7 @@ import type { Difficulty, ExamInfo, ExamSetup, PaperInfo, PaperShortage } from "
 import { ApiError, api, downloadFile } from "@/services/api";
 
 import { BarRow, CardSkeleton } from "../portals/shared";
+import { ApprovalPanel } from "./approval-panel";
 import { ExamForm } from "./exam-form";
 import { PaperQuestions } from "./paper-questions";
 import { PaperVariants } from "./paper-variants";
@@ -344,7 +345,7 @@ export function ExamWorkspace({ examId }: { examId: number }) {
                       {busy === "finalise" ? <Loader2 className="animate-spin" /> : <Lock />} Finalise & create variants
                     </Button>
                   </>
-                ) : paper.status === "finalised" ? (
+                ) : paper.status === "finalised" || paper.status === "rejected" ? (
                   <Button size="sm" variant="outline" onClick={() => setConfirm("reopen")} disabled={busy !== null}>
                     <LockOpen /> Reopen
                   </Button>
@@ -352,6 +353,16 @@ export function ExamWorkspace({ examId }: { examId: number }) {
               </div>
             </section>
           </FadeIn>
+
+          {paper.status !== "draft" && (
+            <ApprovalPanel examId={examId} onChanged={(note) => {
+              setNotice(note);
+              setError("");
+              setOverride(null);
+              void paperState.refresh();
+              void exam.refresh();
+            }} />
+          )}
 
           <FadeIn delay={0.04} className="grid grid-cols-1 gap-4 xl:grid-cols-3">
             <SectionCard title="Validation" description="Re-checked by the backend from the saved paper."
@@ -395,7 +406,7 @@ export function ExamWorkspace({ examId }: { examId: number }) {
       <Confirm open={confirm === "finalise"} busy={busy === "finalise"} title="Finalise this paper?" confirmLabel="Finalise"
         description={<>
           <p>This locks the 90 questions, fixes the paper&apos;s SHA-256 and creates {formatNumber(e.centres)} centre variants, each with its own encrypted Paper DNA.</p>
-          <p className="mt-2">You can reopen it until it&apos;s sent for trustee approval (Phase 6); reopening discards the variants.</p>
+          <p className="mt-2">Next you submit it for trustee approval. Until then you can reopen it; reopening discards the variants.</p>
         </>}
         onConfirm={() => void finalise()} onClose={() => setConfirm(null)} />
       <Confirm open={confirm === "reopen"} busy={busy === "reopen"} title="Reopen as a draft?" confirmLabel="Reopen" tone="destructive"

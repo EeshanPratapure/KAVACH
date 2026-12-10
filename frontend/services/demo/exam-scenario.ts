@@ -7,7 +7,7 @@
  * Replace each part with a real API call when its phase is delivered.
  */
 
-import type { ActivityEvent, DemoNotification, ExamSession, SecurityAlert, TrusteeDecision } from "@/lib/types";
+import type { ActivityEvent, ExamSession, SecurityAlert, TrusteeDecision } from "@/lib/types";
 
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
@@ -105,14 +105,14 @@ export function demoActivity(): ActivityEvent[] {
   ];
 }
 
-export function demoAlerts(approvalsMissing: number): SecurityAlert[] {
+export function demoAlerts(approvalsMissing: number, paperCode = "KVP-2026-001"): SecurityAlert[] {
   const unreachable = DEMO_CONNECTIVITY.total - DEMO_CONNECTIVITY.reachable;
   return [
     {
       id: "pending_approvals",
       label: "Pending approvals",
       value: approvalsMissing > 0 ? `${approvalsMissing} needed` : "Complete",
-      detail: approvalsMissing > 0 ? "KVP-2026-001 cannot be released yet" : "Paper released",
+      detail: approvalsMissing > 0 ? `${paperCode} cannot be released yet` : "Approval threshold met",
       severity: approvalsMissing > 0 ? "warning" : "ok",
       href: "/approvals",
     },
@@ -139,43 +139,6 @@ export function demoAlerts(approvalsMissing: number): SecurityAlert[] {
       detail: `${unreachable} centres not reporting a heartbeat`,
       severity: unreachable > 0 ? "warning" : "ok",
       href: "/offline-vault",
-    },
-  ];
-}
-
-export function demoNotifications(): DemoNotification[] {
-  return [
-    {
-      id: "n-1",
-      title: "Leak investigation opened",
-      detail: "Case INV-0042 needs a forensic review.",
-      at: ago(12),
-      href: "/leak-detection",
-      unread: true,
-    },
-    {
-      id: "n-2",
-      title: "1 more trustee approval needed",
-      detail: "KVP-2026-001 has 2 of 3 required approvals.",
-      at: ago(75),
-      href: "/approvals",
-      unread: true,
-    },
-    {
-      id: "n-3",
-      title: "12 packages awaiting verification",
-      detail: "Centres have not confirmed the package hash yet.",
-      at: ago(58),
-      href: "/offline-vault",
-      unread: true,
-    },
-    {
-      id: "n-4",
-      title: "Paper KVP-2026-001 generated",
-      detail: "Ready for trustee review.",
-      at: ago(260),
-      href: "/papers",
-      unread: false,
     },
   ];
 }

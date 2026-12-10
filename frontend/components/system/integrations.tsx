@@ -18,10 +18,13 @@ interface Integration {
   tone: Tone;
 }
 
-/** Live status for Phase 3 engines; later integrations stay read-only until their phase ships. */
+/** Live status for the engines and keys built so far; later integrations stay read-only until their phase ships. */
 export function Integrations() {
   const ai = useApi(api.aiStatus);
   const ocr = useApi(api.ocrStatus);
+  const wa = useApi(api.notificationStatus);
+  const keys = useApi(api.trusteeKeys);
+  const withKeys = keys.data?.filter((k) => k.public_key).length ?? 0;
 
   const items: Integration[] = [
     {
@@ -43,16 +46,16 @@ export function Integrations() {
     {
       name: "Twilio WhatsApp Sandbox",
       icon: MessageCircle,
-      detail: "Notifies trustees of pending approvals. Falls back to a labelled simulation without credentials.",
-      status: "Not configured · Phase 6",
-      tone: "neutral",
+      detail: wa.data ? wa.data.detail : "Notifies trustees of pending approvals. Falls back to a labelled simulation without credentials.",
+      status: wa.error ? "Unknown — API offline" : !wa.data ? "Checking…" : wa.data.mode === "twilio" ? "Configured" : "Simulated — not configured",
+      tone: wa.data?.mode === "twilio" ? "success" : wa.data ? "warning" : "neutral",
     },
     {
-      name: "Ed25519 signing keys",
+      name: "Ed25519 trustee signing keys",
       icon: KeyRound,
-      detail: "Sign centre authorisation tokens for the Offline Vault. Generated locally, never committed.",
-      status: "Not generated · Phase 7",
-      tone: "neutral",
+      detail: "Sign each trustee decision. Private keys stay in backend/keys/trustees (git-ignored); centre tokens follow in Phase 7.",
+      status: keys.error ? "Not visible to this role" : !keys.data ? "Checking…" : `${withKeys} of ${keys.data.length} trustees have a key`,
+      tone: keys.data && withKeys > 0 ? "success" : "neutral",
     },
   ];
 

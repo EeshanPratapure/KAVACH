@@ -37,10 +37,35 @@ class Settings(BaseSettings):
     # Created automatically on first use. Git-ignored — back it up: without it mappings can't be read.
     dna_key_file: str = str(BASE_DIR / "keys" / "paper-dna.key")
 
-    # Twilio WhatsApp Sandbox (Phase 6). Leave empty to use simulation mode.
+    # Trustee approval (Phase 6): one Ed25519 signing key per trustee, created on first use.
+    # Git-ignored. The matching public keys are stored in the database.
+    trustee_key_dir: str = str(BASE_DIR / "keys" / "trustees")
+    # How long a trustee's one-time review token stays valid.
+    review_challenge_minutes: int = 30
+    # Link included in notifications (the portal, where all decisions happen).
+    app_url: str = "http://localhost:3000"
+
+    # Twilio WhatsApp Sandbox (Phase 6). Leave empty to use the labelled simulation mode.
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
-    twilio_whatsapp_from: str = ""
+    twilio_whatsapp_from: str = ""  # e.g. whatsapp:+14155238886 (the sandbox number)
+    # Recipients who joined the sandbox: "T-1=+9198xxxxxxxx,T-2=+9199xxxxxxxx".
+    twilio_trustee_numbers: str = ""
+    twilio_controller_number: str = ""  # e.g. +9198xxxxxxxx
+
+    @property
+    def twilio_configured(self) -> bool:
+        return bool(self.twilio_account_sid and self.twilio_auth_token and self.twilio_whatsapp_from)
+
+    @property
+    def trustee_number_map(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for part in self.twilio_trustee_numbers.split(","):
+            if "=" in part:
+                code, number = part.split("=", 1)
+                if code.strip() and number.strip():
+                    out[code.strip().upper()] = number.strip()
+        return out
 
     @property
     def cors_origin_list(self) -> list[str]:

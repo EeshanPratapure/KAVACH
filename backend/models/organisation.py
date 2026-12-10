@@ -63,8 +63,11 @@ class Trustee(Base):
     name: Mapped[str] = mapped_column(String(120))
     designation: Mapped[str] = mapped_column(String(160))
     email: Mapped[str] = mapped_column(String(160))
-    # Placeholder only; a real number is configured locally for the WhatsApp sandbox (Phase 5).
+    # Placeholder only; real WhatsApp numbers come from backend/.env (TWILIO_TRUSTEE_NUMBERS).
     phone: Mapped[str] = mapped_column(String(32), default="")
-    # Phase 5: hashed portal PIN/password for authenticated approval.
+    # Unused: trustees sign in through their user account (Phase 4). Kept for schema compatibility.
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Phase 6: Ed25519 public key (hex) that verifies this trustee's signed decisions. The private
+    # key stays on the backend in backend/keys/trustees/ (git-ignored).
+    public_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

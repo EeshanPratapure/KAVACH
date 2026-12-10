@@ -6,7 +6,7 @@
  * UI components receive one typed view model and never hard-code data.
  */
 
-import type { CommandCentreData, DashboardSummary, ReadinessStage, TrusteeStatus } from "@/lib/types";
+import type { ApprovalRoundInfo, CommandCentreData, DashboardSummary, ExamSession, ReadinessStage, TrusteeStatus } from "@/lib/types";
 
 import { api } from "./api";
 import {
@@ -15,11 +15,50 @@ import {
   demoActivity,
   demoAlerts,
   demoExamSession,
-  demoNotifications,
   demoTrusteeDecisions,
 } from "./demo/exam-scenario";
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.min(100, (part / whole) * 100) : 0);
+
+/** The newest approval round (Phase 6), or null when none exists or this role can't read rounds. */
+async function latestRound(): Promise<ApprovalRoundInfo | null> {
+  try {
+    return (await api.approvalRounds())[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const ROUND_TO_EXAM: Record<ApprovalRoundInfo["status"], ExamSession["status"]> = {
+  open: "awaiting_approval",
+  approved: "approved",
+  rejected: "rejected",
+  withdrawn: "not_released",
+  invalidated: "not_released",
+};
+
+function liveExam(round: ApprovalRoundInfo): ExamSession {
+  return {
+    id: round.exam_code,
+    name: round.exam_name,
+    paperCode: round.paper_code,
+    paperHash: round.package_sha256,
+    status: ROUND_TO_EXAM[round.status],
+    examDate: round.exam_date,
+    source: "live",
+  };
+}
+
+/** Live decisions from the round; only decisions whose signature verifies count as approved. */
+function liveTrustees(summary: DashboardSummary, round: ApprovalRoundInfo): TrusteeStatus[] {
+  const byCode = new Map((round.decisions ?? []).map((d) => [d.trustee.code, d]));
+  return summary.trustees.map((t) => {
+    const d = byCode.get(t.code);
+    if (!d) return { ...t, decision: "pending" as const, at: round.submitted_at };
+    const decision = d.decision === "reject" ? ("rejected" as const) : d.signature_valid ? ("approved" as const) : ("pending" as const);
+    return { ...t, decision, at: d.decided_at };
+  });
+}
 
 function buildTrustees(summary: DashboardSummary): TrusteeStatus[] {
   const decisions = demoTrusteeDecisions();
@@ -29,7 +68,8 @@ function buildTrustees(summary: DashboardSummary): TrusteeStatus[] {
   }));
 }
 
-function buildReadiness(summary: DashboardSummary, approvalsReceived: number, approvalsRequired: number) {
+function buildReadiness(summary: DashboardSummary, approvalsReceived: number, approvalsRequired: number,
+  round: ApprovalRoundInfo | null) {
   const q = summary.questions;
   const quotaTotal = summary.setters.reduce((sum, s) => sum + s.quota, 0);
   const submitted = summary.setters.reduce((sum, s) => sum + Math.min(s.submitted, s.quota), 0);
@@ -51,14 +91,14 @@ function buildReadiness(summary: DashboardSummary, approvalsReceived: number, ap
     {
       label: "Paper assembled",
       percent: 100,
-      detail: "KVP-2026-001 passed rule validation",
-      source: "demo",
+      detail: round ? `${round.paper_code} finalised with ${round.centres} centre variants` : "KVP-2026-001 passed rule validation",
+      source: round ? "live" : "demo",
     },
     {
       label: "Trustee approvals",
       percent: pct(approvalsReceived, approvalsRequired),
       detail: `${approvalsReceived} of ${approvalsRequired} required approvals`,
-      source: "demo",
+      source: round ? "live" : "demo",
     },
     {
       label: "Packages distributed",
@@ -78,8 +118,8 @@ function buildReadiness(summary: DashboardSummary, approvalsReceived: number, ap
 }
 
 export async function getCommandCentre(): Promise<CommandCentreData> {
-  const summary = await api.dashboard();
-  const trustees = buildTrustees(summary);
+  const [summary, round] = await Promise.all([api.dashboard(), latestRound()]);
+  const trustees = round ? liveTrustees(summary, round) : buildTrustees(summary);
   const required = summary.rules.min_trustee_approvals;
   const received = trustees.filter((t) => t.decision === "approved").length;
   const approvals = {
@@ -87,20 +127,17 @@ export async function getCommandCentre(): Promise<CommandCentreData> {
     required,
     total: trustees.length,
     pending: trustees.filter((t) => t.decision === "pending").length,
+    source: round ? ("live" as const) : ("demo" as const),
   };
 
   return {
     summary,
-    exam: demoExamSession(),
+    exam: round ? liveExam(round) : demoExamSession(),
     trustees,
     approvals,
     activity: demoActivity(),
-    alerts: demoAlerts(Math.max(0, required - received)),
-    readiness: buildReadiness(summary, received, required),
+    alerts: demoAlerts(Math.max(0, required - received), round?.paper_code),
+    readiness: buildReadiness(summary, received, required, round),
   };
 }
 
-/** Header notifications — demo only until the Notifications module (Phase 5). */
-export async function getNotifications() {
-  return demoNotifications();
-}

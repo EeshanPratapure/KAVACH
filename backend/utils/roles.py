@@ -13,7 +13,8 @@ PERMISSIONS: dict[str, str] = {
     "topics.manage": "Edit topic names and descriptions",
     "setters.read": "View every setter's contribution progress",
     "papers.generate": "Configure exams, generate papers and centre variants, export papers and answer keys",
-    "papers.approve": "Approve examination papers as a trustee (future phase)",
+    "papers.approve": "Review a submitted paper and approve or reject it as a trustee (signed decision)",
+    "approvals.read": "View approval rounds, trustee decisions, signature checks and notification logs",
     "centre.view_own": "View the examination centre linked to this account",
     "audit.read": "Read the audit log and verify its hash chain",
     "users.manage": "View user accounts and the role-permission matrix",
@@ -23,15 +24,16 @@ ROLES: dict[str, dict] = {
     "SUPER_ADMIN": {
         "name": "Super Admin",
         "description": "Oversees the platform, accounts and roles.",
-        # Separation of duties: only the Exam Controller builds papers and sees answer keys.
-        "permissions": [p for p in PERMISSIONS if p != "papers.generate"],
+        # Separation of duties: only the Exam Controller builds papers and sees answer keys, and only
+        # trustees decide on papers. The Super Admin can watch both, not act.
+        "permissions": [p for p in PERMISSIONS if p not in ("papers.generate", "papers.approve")],
     },
     "EXAM_CONTROLLER": {
         "name": "Exam Controller",
         "description": "Reviews questions, manages bank readiness and generates papers.",
         "permissions": [
             "dashboard.view", "system.read", "questions.read_all", "questions.manage", "questions.review",
-            "topics.manage", "setters.read", "papers.generate",
+            "topics.manage", "setters.read", "papers.generate", "approvals.read",
         ],
     },
     "QUESTION_SETTER": {
@@ -41,7 +43,7 @@ ROLES: dict[str, dict] = {
     },
     "TRUSTEE": {
         "name": "Trustee",
-        "description": "Independently approves the final paper hash (approval workflow arrives in a later phase).",
+        "description": "Independently reviews the final paper and approves or rejects its exact hash (3 of 5 release it).",
         "permissions": ["papers.approve"],
     },
     "CENTRE_OPERATOR": {
@@ -52,7 +54,7 @@ ROLES: dict[str, dict] = {
     "AUDIT_OFFICER": {
         "name": "Audit Officer",
         "description": "Read-only oversight of the audit trail and platform status.",
-        "permissions": ["audit.read", "dashboard.view", "system.read"],
+        "permissions": ["audit.read", "dashboard.view", "system.read", "approvals.read"],
     },
 }
 

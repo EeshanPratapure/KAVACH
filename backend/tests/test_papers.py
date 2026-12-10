@@ -62,8 +62,10 @@ def paper_of(client, exam) -> dict:
 
 
 def pdf_text(content: bytes) -> str:
+    """Extracted text with ligatures expanded (the font sets "fi" as one glyph, e.g. in "finish")."""
     doc = pymupdf.open("pdf", content)
-    return "\n".join(page.get_text() for page in doc)
+    flags = pymupdf.TEXTFLAGS_TEXT & ~pymupdf.TEXT_PRESERVE_LIGATURES
+    return "\n".join(page.get_text(flags=flags) for page in doc)
 
 
 # ---------- configuration ----------

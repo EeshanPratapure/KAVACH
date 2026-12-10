@@ -45,8 +45,9 @@ export const ROUTE_ACCESS: Record<string, RoleCode[]> = {
   "/questions": [ADMIN, CONTROLLER],
   // Separation of duties: only the Exam Controller builds papers and sees answer keys.
   "/papers": [CONTROLLER],
-  "/approvals": [ADMIN, CONTROLLER, "TRUSTEE"],
-  "/notifications": [ADMIN, CONTROLLER, "TRUSTEE"],
+  // Read-only for admin, controller and auditor; only trustees decide (on /trustee/rounds/*).
+  "/approvals": [ADMIN, CONTROLLER, "TRUSTEE", "AUDIT_OFFICER"],
+  "/notifications": [ADMIN, CONTROLLER, "TRUSTEE", "AUDIT_OFFICER"],
   "/offline-vault": [ADMIN, CONTROLLER, "CENTRE_OPERATOR"],
   "/leak-detection": [ADMIN, CONTROLLER, "AUDIT_OFFICER"],
   "/audit": [ADMIN, "AUDIT_OFFICER"],

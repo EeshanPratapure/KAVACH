@@ -16,7 +16,7 @@ investigate suspected leaks.
 | 3 | Question Vault: manual entry, Gemini generation, OCR import, duplicate detection, review | ✅ Done |
 | 4 | Role-based access: sign-in, six roles, permissions, Setter / Controller portals, role dashboards | ✅ Done |
 | 5 | Paper Generator: exam setup, rule-checked 90-question papers, replacement, centre variants (Paper DNA), PDFs | ✅ Done |
-| 6 | Trustee Approval and WhatsApp notifications | Planned |
+| 6 | Trustee portal, 3-of-5 Ed25519-signed approval, WhatsApp notifications (Twilio or labelled simulation) | ✅ Done |
 | 7 | Encryption and Offline Examination Vault | Planned |
 | 8 | Leak Detection (traces a leaked copy using the Phase 5 Paper DNA) | Planned |
 | 9 | Integration, testing, polish, demo prep | Planned |
@@ -27,7 +27,8 @@ investigate suspected leaks.
 - **Backend** — Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2, SQLite, pytest
 - **Question Vault** — Google Gemini (`google-genai` SDK), PaddleOCR 3 + PaddlePaddle (CPU), PyMuPDF, RapidFuzz
 - **Papers** — PyMuPDF (PDF layout with built-in fonts), `cryptography` (AES-256-GCM for Paper DNA)
-- **Planned** — PWA / IndexedDB / Web Crypto, Ed25519 tokens, Twilio WhatsApp Sandbox
+- **Approval** — `cryptography` Ed25519 signatures; Twilio WhatsApp Sandbox over its REST API (`httpx`), optional
+- **Planned** — PWA / IndexedDB / Web Crypto, Ed25519 centre tokens
 
 ## Run locally (Windows PowerShell)
 
@@ -109,12 +110,12 @@ All data is synthetic and generated deterministically by `backend/sample_data/se
 
 | Role | Demo account(s) | Can do |
 |---|---|---|
-| Super Admin | `admin` | Everything except paper generation; accounts and permission matrix |
-| Exam Controller | `controller` | Whole question bank, review, topics, setter monitor, bank readiness, **Paper Generator** (only this role) |
+| Super Admin | `admin` | Everything except generating and approving papers; accounts, permission matrix, read-only approvals |
+| Exam Controller | `controller` | Whole question bank, review, topics, setter monitor, bank readiness, **Paper Generator** (only this role), submits papers for approval |
 | Question Setter | `setter01` … `setter40` | Only their own questions: draft, edit, submit, resubmit after rejection |
-| Trustee | `trustee1` … `trustee5` | Trustee desk (approval workflow arrives in Phase 6) |
+| Trustee | `trustee1` … `trustee5` | Review submitted papers and approve or reject them (signed); approval history |
 | Centre Operator | `centre.online`, `centre.offline` | Their own centre (package workflow arrives in Phase 7) |
-| Audit Officer | `auditor` | Audit log and security events, read-only |
+| Audit Officer | `auditor` | Audit log, security events and approval register, read-only |
 
 - **Passwords are never hard-coded.** On first start the API creates the 50 demo accounts with
   random passwords and writes them to `backend/keys/demo-accounts.txt` (git-ignored). To use one
@@ -166,11 +167,49 @@ at all. **Back up `backend/keys/paper-dna.key`:** without it, existing variants 
 key sits on the same machine as the database, so this protects a copied database or export, not a
 compromised server.
 
+## Trustee approval (Phase 6)
+
+1. **Submit.** The Exam Controller submits a finalised paper. A new **approval round** records the SHA-256 of
+   the canonical examination package — the master paper hash (recomputed from the stored questions), exam
+   details, and every centre variant's Paper ID and DNA fingerprint — and the paper moves to
+   `pending_approval`. All five trustees are notified.
+2. **Review.** A trustee opens the paper in the portal (`/trustee`). Opening it is audited and issues a
+   **one-time review token** bound to that trustee and round (expires after 30 minutes, used once).
+3. **Decide.** The trustee approves or rejects (a reason is required to reject), quoting the package hash they
+   reviewed. The backend checks the paper is unchanged, then stores the decision **signed with that trustee's
+   Ed25519 key**. One decision per trustee per round is enforced by a database unique constraint; repeats,
+   wrong tokens, other trustees' tokens and a different hash are refused.
+4. **Release rule.** Before marking a paper `approved`, the backend re-verifies every signature, the signing
+   key and the package hash; only **3 distinct valid approvals** release it. **One rejection** closes the round,
+   marks the paper `rejected` and notifies the Exam Controller (reopen to fix, or resubmit).
+5. **Changes void approvals.** If the paper changes after submission, the next action detects the hash
+   mismatch, voids the round (critical audit event) and a new round with new approvals is required.
+6. Only an `approved` paper whose round still verifies is eligible for Centre Distribution (Phase 7).
+
+Separation of duties: the Exam Controller can submit and withdraw but never decide (and whoever submitted a
+round can't approve it); the Super Admin and Audit Officer can only watch (`/approvals`). Trustees don't see
+other trustees' decisions until a round closes, so each decides independently.
+
+**Signing keys.** Each trustee's Ed25519 private key is created on first use in `backend/keys/trustees/`
+(git-ignored, never sent to the browser); public keys are stored in the database and listed on `/approvals`.
+Back this folder up. Honest limit: because the server holds the keys, a signature proves the record wasn't
+altered after the authenticated trustee decided — not that the trustee's own device signed it (that would
+need trustee-held keys such as a hardware token or WebAuthn).
+
+**WhatsApp.** With `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM` and recipient numbers
+(`TWILIO_TRUSTEE_NUMBERS=T-1=+91…,T-2=+91…`, `TWILIO_CONTROLLER_NUMBER`) in `backend/.env`, notices go out
+through the Twilio WhatsApp Sandbox (each recipient must first join the sandbox). Otherwise they are recorded
+as **"Simulated — Twilio not configured"**. Either way they appear in each person's in-app inbox (bell) and the
+delivery log on `/notifications`. Messages only point to the portal: there is no reply handler, so nothing can
+be approved by WhatsApp.
+
 ## Live vs demo data
 
 The Command Centre reads **live** figures from `GET /api/dashboard/summary` (centres, question bank,
-setters, difficulty, trustee identities). Sections that depend on modules not built yet — the current
-examination, trustee decisions, security activity, alerts and header notifications — use a **demo
+setters, difficulty, trustee identities). Once a paper has been submitted for approval, the current
+examination, trustee decisions and approval readiness come live from the latest approval round, and the
+header bell is the real inbox. Sections that depend on modules not built yet — security activity, alerts,
+packages and connectivity (and the examination itself before any submission) — use a **demo
 scenario** from `frontend/services/demo/exam-scenario.ts`. Every such section carries a "Demo" badge
 in the UI, and each part is replaced by real data when its phase is delivered.
 
@@ -186,5 +225,5 @@ frontend/   Next.js app — app/ (routes), components/kavach (design system), co
 Copy `backend/.env.example` to `backend/.env` for local settings: `GEMINI_API_KEY` and
 `GEMINI_MODEL` for AI generation (free key from Google AI Studio), sign-in settings
 (`DEMO_PASSWORD`, `SESSION_HOURS`, `SESSION_COOKIE_SECURE`), `DNA_KEY_FILE` (Paper DNA key location),
-Twilio credentials in Phase 6.
+`TRUSTEE_KEY_DIR` (trustee signing keys) and the optional Twilio WhatsApp Sandbox settings.
 `.env` files and private keys are git-ignored and must never be committed.

@@ -1,15 +1,21 @@
 import type {
   AccessOverview,
   AiStatus,
+  ApprovalRoundInfo,
+  ApprovalStatusInfo,
   AuditOverview,
   CentreOverview,
   DashboardSummary,
+  Decision,
+  DecisionResultInfo,
   ExamInfo,
   ExamInput,
   ExamSetup,
   GenerateInput,
   GenerateResult,
   HealthResponse,
+  NotificationInfo,
+  NotificationStatusInfo,
   OcrResult,
   OcrStatus,
   OverviewResponse,
@@ -22,6 +28,7 @@ import type {
   QuestionQuery,
   QuestionStats,
   Readiness,
+  ReviewPackage,
   ReviewAction,
   ReplaceResult,
   ReplacementCandidate,
@@ -30,7 +37,9 @@ import type {
   SetterInfo,
   SetterOverview,
   TopicInfo,
+  TrusteeKey,
   TrusteeOverview,
+  VerifyReport,
 } from "@/lib/types";
 
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
@@ -175,6 +184,25 @@ export const api = {
   finalisePaper: (examId: number) => send<PaperInfo>(`/api/exams/${examId}/paper/finalise`, "POST", undefined, 60_000),
   reopenPaper: (examId: number) => send<PaperInfo>(`/api/exams/${examId}/paper/reopen`, "POST"),
   paperVariants: (examId: number) => apiFetch<PaperVariantInfo[]>(`/api/exams/${examId}/paper/variants`),
+
+  // Trustee approval (Phase 6)
+  approvalStatus: (examId: number) => apiFetch<ApprovalStatusInfo>(`/api/approvals/exams/${examId}`),
+  submitForApproval: (examId: number) => send<ApprovalStatusInfo>(`/api/approvals/exams/${examId}/submit`, "POST"),
+  withdrawApproval: (examId: number, reason: string) =>
+    send<ApprovalStatusInfo>(`/api/approvals/exams/${examId}/withdraw`, "POST", { reason }),
+  approvalRounds: () => apiFetch<ApprovalRoundInfo[]>("/api/approvals/rounds"),
+  approvalRound: (roundId: number) => apiFetch<ApprovalRoundInfo>(`/api/approvals/rounds/${roundId}`),
+  reviewRound: (roundId: number) => send<ReviewPackage>(`/api/approvals/rounds/${roundId}/review`, "POST", undefined, 20_000),
+  decideRound: (roundId: number, body: { decision: Decision; comment: string; package_sha256: string; review_token: string }) =>
+    send<DecisionResultInfo>(`/api/approvals/rounds/${roundId}/decision`, "POST", body, 20_000),
+  verifyRound: (roundId: number) => apiFetch<VerifyReport>(`/api/approvals/rounds/${roundId}/verify`),
+  trusteeKeys: () => apiFetch<TrusteeKey[]>("/api/approvals/public-keys"),
+
+  // Notifications (Phase 6)
+  notificationStatus: () => apiFetch<NotificationStatusInfo>("/api/notifications/status"),
+  notificationLog: () => apiFetch<NotificationInfo[]>("/api/notifications"),
+  myNotifications: () => apiFetch<NotificationInfo[]>("/api/notifications/mine"),
+  markNotificationsRead: () => send<void>("/api/notifications/mine/read", "POST"),
 
   health: () => apiFetch<HealthResponse>("/api/health"),
   overview: () => apiFetch<OverviewResponse>("/api/system/overview"),

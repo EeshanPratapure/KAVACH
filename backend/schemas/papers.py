@@ -92,6 +92,7 @@ class PaperSummary(BaseModel):
     generated_by: str
     generated_at: UtcDatetime | None
     finalised_at: UtcDatetime | None
+    approved_at: UtcDatetime | None = None
 
 
 class ExamOut(BaseModel):

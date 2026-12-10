@@ -5,16 +5,14 @@ setters, auditors and the Super Admin get 403. No endpoint returns a variant's m
 Every change runs in one database transaction: it is saved completely or not at all.
 """
 
-import logging
 from collections import Counter, defaultdict
-from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from database import get_db
+from database import get_db, transaction
 from models import Centre, Exam, Paper, PaperDNA, PaperVariant, Question, Topic, User
 from schemas.papers import (
     Candidate,
@@ -41,26 +39,10 @@ from services.question_bank import eligible_for_paper
 from utils import constants as C
 
 router = APIRouter(prefix="/api/exams", tags=["papers"])
-logger = logging.getLogger("kavach.papers")
 can_generate = require("papers.generate")
 
 
 # ---------- helpers ----------
-
-@contextmanager
-def transaction(db: Session):
-    """Commit on success; on any error roll everything back so nothing is half-saved."""
-    try:
-        yield
-        db.commit()
-    except HTTPException:
-        db.rollback()
-        raise
-    except Exception as exc:  # noqa: BLE001
-        db.rollback()
-        logger.exception("Paper transaction rolled back")
-        raise HTTPException(500, f"Nothing was saved: {type(exc).__name__}.") from exc
-
 
 def _exam(db: Session, exam_id: int) -> Exam:
     exam = db.scalar(select(Exam).where(Exam.id == exam_id).options(
@@ -105,7 +87,7 @@ def _future(dt: datetime) -> datetime:
 
 def _ensure_editable(exam: Exam) -> None:
     if exam.paper is not None and exam.paper.status != "draft":
-        raise HTTPException(409, "The paper is finalised. Reopen it before changing the exam.")
+        raise HTTPException(409, "The paper is locked (finalised or in approval). Reopen it before changing the exam.")
 
 
 def _brief(c: Centre) -> CentreBrief:
@@ -115,7 +97,7 @@ def _brief(c: Centre) -> CentreBrief:
 def _summary(p: Paper) -> PaperSummary:
     return PaperSummary(id=p.id, code=p.code, status=p.status, version=p.version, sha256=p.sha256,
                         questions=len(p.items), variants=len(p.variants), generated_by=p.generated_by,
-                        generated_at=p.generated_at, finalised_at=p.finalised_at)
+                        generated_at=p.generated_at, finalised_at=p.finalised_at, approved_at=p.approved_at)
 
 
 def _exam_out(e: Exam) -> ExamOut:
@@ -250,6 +232,9 @@ def delete_exam(exam_id: int, db: Session = Depends(get_db), user: User = Depend
     exam = _exam(db, exam_id)
     with transaction(db):
         _ensure_editable(exam)
+        if exam.paper is not None and exam.paper.rounds:
+            raise HTTPException(409, "This exam's paper has trustee approval history, which is kept as a record. "
+                                     "It can't be deleted.")
         if exam.paper is not None:
             db.delete(exam.paper)
         db.delete(exam)
@@ -342,8 +327,9 @@ def reopen(exam_id: int, db: Session = Depends(get_db), user: User = Depends(can
     exam = _exam(db, exam_id)
     with transaction(db):
         paper = _paper(exam)
-        if paper.status != "finalised":
-            raise HTTPException(409, "Only a finalised paper that is not yet sent for approval can be reopened.")
+        if paper.status not in ("finalised", "rejected"):
+            raise HTTPException(409, "Only a finalised or rejected paper can be reopened. Withdraw an open "
+                                     "approval round first; an approved paper can't be reopened.")
         removed = len(paper.variants)
         paper.variants.clear()
         paper.status, paper.sha256, paper.finalised_at = "draft", None, None

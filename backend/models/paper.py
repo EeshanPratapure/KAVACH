@@ -1,7 +1,9 @@
-"""Examination papers (Phase 5), centre variants with their Paper DNA, and trustee approvals (Phase 6).
+"""Examination papers (Phase 5) and centre variants with their Paper DNA.
 
 Paper status: draft (editable) -> finalised (content locked, SHA-256 fixed, centre variants created)
--> pending_approval / approved / distributed / revoked in later phases.
+-> pending_approval (a trustee approval round is open, Phase 6) -> approved (3 of 5 trustees) or
+rejected (back to the controller) -> distributed / revoked in later phases.
+Approval rounds and trustee decisions live in models/approval.py.
 """
 
 from datetime import datetime
@@ -39,8 +41,9 @@ class Paper(Base):
     variants: Mapped[list["PaperVariant"]] = relationship(
         back_populates="paper", cascade="all, delete-orphan", order_by="PaperVariant.code"
     )
-    approvals: Mapped[list["Approval"]] = relationship(
-        back_populates="paper", cascade="all, delete-orphan"
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    rounds: Mapped[list["ApprovalRound"]] = relationship(  # noqa: F821
+        back_populates="paper", cascade="all, delete-orphan", order_by="ApprovalRound.round_no"
     )
 
 
@@ -105,18 +108,3 @@ class PaperDNA(Base):
 
     variant: Mapped[PaperVariant] = relationship(back_populates="dna")
 
-
-class Approval(Base):
-    __tablename__ = "approvals"
-    # One decision per trustee per paper — enforces "distinct" trustees at the DB level.
-    __table_args__ = (UniqueConstraint("paper_id", "trustee_id"),)
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    paper_id: Mapped[int] = mapped_column(ForeignKey("papers.id", ondelete="CASCADE"), index=True)
-    trustee_id: Mapped[int] = mapped_column(ForeignKey("trustees.id"))
-    decision: Mapped[str] = mapped_column(String(10))  # approve | reject
-    paper_hash: Mapped[str] = mapped_column(String(64))  # hash the trustee saw when deciding
-    comment: Mapped[str] = mapped_column(Text, default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-    paper: Mapped[Paper] = relationship(back_populates="approvals")

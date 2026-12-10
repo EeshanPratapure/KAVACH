@@ -103,8 +103,7 @@ export function InterfaceKit() {
                 <DialogHeader>
                   <DialogTitle>Confirm paper approval</DialogTitle>
                   <DialogDescription>
-                    Example only. In Phase 6, trustees will confirm approval of a specific paper hash in a dialog like
-                    this.
+                    Example only. Trustees confirm the exact package hash they reviewed before their decision is signed.
                   </DialogDescription>
                 </DialogHeader>
                 <HashDisplay label="SHA-256" value={SAMPLE_HASH} />

@@ -1,7 +1,10 @@
 """SQLite connection and session handling (SQLAlchemy 2.x)."""
 
+import logging
 from collections.abc import Generator
+from contextlib import contextmanager
 
+from fastapi import HTTPException
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -59,13 +62,43 @@ def _add_missing_columns() -> None:
                 print(f"KAVACH: added column {table.name}.{col.name}")
 
 
+@contextmanager
+def transaction(db: Session):
+    """Commit on success; on any error roll everything back so nothing is half-saved."""
+    try:
+        yield
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:  # noqa: BLE001
+        db.rollback()
+        logging.getLogger("kavach.db").exception("Transaction rolled back")
+        raise HTTPException(500, f"Nothing was saved: {type(exc).__name__}.") from exc
+
+
 def init_db() -> None:
     """Create all tables that do not exist yet, then add any new columns."""
     import models  # noqa: F401  (registers every model with Base)
 
     Base.metadata.create_all(bind=engine)
+    _drop_empty_legacy_tables()
     _rebuild_empty_stale_tables()
     _add_missing_columns()
+
+
+# Tables from earlier designs that no model uses any more. Dropped only while empty.
+LEGACY_TABLES = ("approvals",)  # Phase 1 placeholder, replaced by approval_rounds/trustee_decisions
+
+
+def _drop_empty_legacy_tables() -> None:
+    with engine.begin() as conn:
+        for name in LEGACY_TABLES:
+            exists = conn.exec_driver_sql(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).first()
+            if exists and not conn.exec_driver_sql(f'SELECT COUNT(*) FROM "{name}"').scalar():
+                conn.exec_driver_sql(f'DROP TABLE "{name}"')
+                print(f"KAVACH: dropped unused empty table {name}")
 
 
 def _rebuild_empty_stale_tables() -> None:

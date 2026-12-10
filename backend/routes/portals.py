@@ -7,7 +7,8 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import AuditLog, Centre, Paper, Permission, Question, Role, Topic, Trustee, User, UserSession
+from models import (ApprovalRound, AuditLog, Centre, Permission, Question, Role, Topic, Trustee, TrusteeDecision,
+                    User, UserSession)
 from schemas.auth import (
     AccessOverview,
     AdminUserOut,
@@ -176,7 +177,10 @@ def trustee_overview(db: Session = Depends(get_db), user: User = Depends(require
         return TrusteeSummary(code=t.code, name=t.name, designation=t.designation, has_account=acc is not None,
                               last_login_at=acc.last_login_at if acc else None)
 
-    awaiting = db.scalar(select(func.count(Paper.id)).where(Paper.status == "pending_approval")) or 0
+    # Open rounds this trustee hasn't decided yet.
+    decided = select(TrusteeDecision.round_id).where(TrusteeDecision.trustee_id == user.trustee_id)
+    awaiting = db.scalar(select(func.count(ApprovalRound.id)).where(
+        ApprovalRound.status == "open", ApprovalRound.id.not_in(decided))) or 0
     return TrusteeOverview(me=summary(user.trustee),
                            trustees=[summary(t) for t in db.scalars(select(Trustee).order_by(Trustee.id))],
                            required_approvals=C.MIN_TRUSTEE_APPROVALS, papers_awaiting=awaiting)

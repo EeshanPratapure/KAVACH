@@ -14,6 +14,8 @@ import type { ExamSession } from "@/lib/types";
 const EXAM_STATUS: Record<ExamSession["status"], { label: string; tone: Tone }> = {
   awaiting_approval: { label: "Awaiting trustee approval", tone: "warning" },
   approved: { label: "Approved for release", tone: "success" },
+  rejected: { label: "Rejected by a trustee", tone: "danger" },
+  not_released: { label: "Approval withdrawn or voided", tone: "neutral" },
   distributing: { label: "Distributing packages", tone: "primary" },
   live: { label: "Examination live", tone: "success" },
 };
@@ -66,7 +68,7 @@ export function DashboardHero({ exam, updatedAt, refreshing, onRefresh }: Dashbo
             <div className="flex min-w-0 flex-col gap-1.5">
               <div className="flex items-center gap-2 text-[11px] font-medium tracking-wide text-subtle uppercase">
                 Current examination
-                <SourceBadge source={exam.source} compact note="Sample examination until Phases 4–6 create real papers." />
+                <SourceBadge source={exam.source} compact note="Sample examination until a paper is submitted for trustee approval." />
               </div>
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                 <span className="font-mono text-[15px] font-medium text-foreground">{exam.id}</span>

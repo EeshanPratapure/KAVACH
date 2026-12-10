@@ -35,9 +35,11 @@ export function TrusteeApprovals({
       description={`${exam.paperCode} · release requires ${approvals.required} of ${approvals.total} distinct trustees`}
       action={
         <SourceBadge
-          source="demo"
+          source={approvals.source}
           compact
-          note="Trustee names are live from the database; their decisions are sample data until Phase 6."
+          note={approvals.source === "live"
+            ? "Live decisions from the latest approval round."
+            : "Trustee names are live; decisions are sample data until a paper is submitted for approval."}
         />
       }
     >
@@ -61,7 +63,7 @@ export function TrusteeApprovals({
             </span>
           </div>
           <div className="flex flex-col gap-1.5 sm:items-end">
-            <span className="text-[11px] text-subtle">Approvals are bound to this hash</span>
+            <span className="text-[11px] text-subtle">Approvals are bound to this {approvals.source === "live" ? "package " : ""}hash</span>
             <HashDisplay label="SHA-256" value={exam.paperHash} head={8} tail={6} />
           </div>
         </div>

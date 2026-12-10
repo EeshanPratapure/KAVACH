@@ -120,7 +120,7 @@ export function PapersHome() {
           ))}
         </ol>
         <p className="mt-4 flex items-center gap-1.5 text-xs text-subtle">
-          <CheckCircle2 className="size-3.5 text-success" aria-hidden /> Trustee approval of the finalised paper arrives in Phase 6.
+          <CheckCircle2 className="size-3.5 text-success" aria-hidden /> Then submit it for trustee approval: 3 of 5 signed approvals release it.
         </p>
       </SectionCard>
     </div>

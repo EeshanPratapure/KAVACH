@@ -93,7 +93,7 @@ export interface ExamSession {
   name: string;
   paperCode: string;
   paperHash: string;
-  status: "awaiting_approval" | "approved" | "distributing" | "live";
+  status: "awaiting_approval" | "approved" | "rejected" | "not_released" | "distributing" | "live";
   examDate: string;
   source: DataSource;
 }
@@ -144,20 +144,11 @@ export interface ReadinessStage {
   source: DataSource;
 }
 
-export interface DemoNotification {
-  id: string;
-  title: string;
-  detail: string;
-  at: string;
-  href: string;
-  unread: boolean;
-}
-
 export interface CommandCentreData {
   summary: DashboardSummary;
   exam: ExamSession;
   trustees: TrusteeStatus[];
-  approvals: { received: number; required: number; total: number; pending: number };
+  approvals: { received: number; required: number; total: number; pending: number; source: DataSource };
   activity: ActivityEvent[];
   alerts: SecurityAlert[];
   readiness: { overall: number; stages: ReadinessStage[] };
@@ -552,7 +543,7 @@ export interface ExamSetup {
   default_instructions: string[];
 }
 
-export type PaperStatus = "draft" | "finalised" | "pending_approval" | "approved" | "distributed" | "revoked";
+export type PaperStatus = "draft" | "finalised" | "pending_approval" | "approved" | "rejected" | "distributed" | "revoked";
 
 export interface PaperSummary {
   id: number;
@@ -565,6 +556,7 @@ export interface PaperSummary {
   generated_by: string;
   generated_at: string | null;
   finalised_at: string | null;
+  approved_at?: string | null;
 }
 
 export interface ExamInfo {
@@ -655,4 +647,134 @@ export interface PaperVariantInfo {
 export interface PaperShortage {
   message: string;
   shortages: { topic: string; topic_name: string; difficulty: Difficulty; available: number; needed: number; reason: string }[];
+}
+
+// ---------- Trustee approval (Phase 6) ----------
+
+export interface TrusteeBrief {
+  code: string;
+  name: string;
+  designation: string;
+}
+
+export type Decision = "approve" | "reject";
+export type RoundStatus = "open" | "approved" | "rejected" | "withdrawn" | "invalidated";
+
+export interface DecisionInfo {
+  trustee: TrusteeBrief;
+  decision: Decision;
+  comment: string;
+  decided_at: string;
+  package_sha256: string;
+  key_id: string;
+  signature: string;
+  signature_valid: boolean;
+  problems: string[];
+}
+
+export interface ApprovalRoundInfo {
+  id: number;
+  code: string;
+  round_no: number;
+  status: RoundStatus;
+  required: number;
+  total_trustees: number;
+  exam_id: number;
+  exam_code: string;
+  exam_name: string;
+  exam_date: string;
+  paper_code: string;
+  paper_status: PaperStatus;
+  paper_sha256: string;
+  package_sha256: string;
+  centres: number;
+  online: number;
+  offline: number;
+  submitted_by: string;
+  submitted_at: string;
+  closed_at: string | null;
+  closed_reason: string;
+  /** null = hidden from trustees while the round is open (independent review). */
+  approvals: number | null;
+  rejections: number | null;
+  decisions: DecisionInfo[] | null;
+  my_decision: Decision | null;
+  can_decide: boolean;
+}
+
+export interface ApprovalStatusInfo {
+  paper_status: PaperStatus;
+  current: ApprovalRoundInfo | null;
+  rounds: ApprovalRoundInfo[];
+  can_submit: boolean;
+  eligible_for_distribution: boolean;
+}
+
+export interface DecisionCheck {
+  decision_id: number;
+  trustee: string;
+  decision: Decision;
+  signature_valid: boolean;
+  hash_matches: boolean;
+  valid: boolean;
+  problems: string[];
+}
+
+export interface VerifyReport {
+  round: string;
+  package_sha256: string;
+  current_package_sha256: string;
+  package_ok: boolean;
+  paper_ok: boolean;
+  decisions: DecisionCheck[];
+  valid_approvals: number;
+  required: number;
+  all_signatures_valid: boolean;
+}
+
+export interface ReviewPackage {
+  round: ApprovalRoundInfo;
+  instructions: string;
+  duration_minutes: number;
+  topic_names: string[];
+  items: PaperItem[];
+  variants: { code: string; centre: CentreBrief }[];
+  review_token: string;
+  token_expires_at: string;
+}
+
+export interface DecisionResultInfo {
+  round: ApprovalRoundInfo;
+  outcome: "recorded" | "approved" | "rejected";
+  message: string;
+}
+
+export interface TrusteeKey {
+  trustee: TrusteeBrief;
+  algorithm: string;
+  public_key: string | null;
+  key_id: string | null;
+}
+
+export type NotificationDelivery = "queued" | "sent" | "failed" | "simulated";
+
+export interface NotificationInfo {
+  id: number;
+  event: string;
+  recipient: string;
+  to_masked: string;
+  title: string;
+  body: string;
+  href: string;
+  status: NotificationDelivery;
+  error: string;
+  created_at: string;
+  sent_at: string | null;
+  read: boolean;
+}
+
+export interface NotificationStatusInfo {
+  mode: "twilio" | "simulated";
+  configured_recipients: number;
+  detail: string;
 }
