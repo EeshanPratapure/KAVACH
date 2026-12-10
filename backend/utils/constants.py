@@ -18,7 +18,7 @@ MIN_TRUSTEE_APPROVALS = 3
 
 DIFFICULTIES = ("easy", "medium", "hard")
 QUESTION_STATUSES = ("draft", "pending", "approved", "rejected")
-PAPER_STATUSES = ("draft", "pending_approval", "approved", "distributed", "revoked")
+PAPER_STATUSES = ("draft", "finalised", "pending_approval", "approved", "distributed", "revoked")
 
 
 def rules_dict() -> dict:

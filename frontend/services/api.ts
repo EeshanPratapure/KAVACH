@@ -4,12 +4,17 @@ import type {
   AuditOverview,
   CentreOverview,
   DashboardSummary,
+  ExamInfo,
+  ExamInput,
+  ExamSetup,
   GenerateInput,
   GenerateResult,
   HealthResponse,
   OcrResult,
   OcrStatus,
   OverviewResponse,
+  PaperInfo,
+  PaperVariantInfo,
   ParsedQuestion,
   Question,
   QuestionInput,
@@ -18,6 +23,8 @@ import type {
   QuestionStats,
   Readiness,
   ReviewAction,
+  ReplaceResult,
+  ReplacementCandidate,
   ReviewResult,
   SessionInfo,
   SetterInfo,
@@ -32,6 +39,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status?: number,
+    /** Structured `detail` from the API, when it sent an object (e.g. a paper shortage report). */
+    public data?: unknown,
   ) {
     super(message);
     this.name = "ApiError";
@@ -55,9 +64,14 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutM
     });
     if (!res.ok) {
       let detail = res.statusText;
+      let data: unknown;
       try {
         const body = await res.json();
         if (typeof body?.detail === "string") detail = body.detail;
+        else if (body?.detail && typeof body.detail === "object" && typeof body.detail.message === "string") {
+          detail = body.detail.message;
+          data = body.detail;
+        }
         // FastAPI validation errors: [{loc, msg}, ...] -> first readable message
         else if (Array.isArray(body?.detail) && body.detail[0]?.msg) {
           detail = String(body.detail[0].msg).replace(/^Value error, /, "");
@@ -68,7 +82,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutM
       if (res.status === 401 && !path.startsWith("/api/auth/") && typeof window !== "undefined") {
         window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
       }
-      throw new ApiError(detail || `Request failed (${res.status})`, res.status);
+      throw new ApiError(detail || `Request failed (${res.status})`, res.status, data);
     }
     if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
@@ -105,6 +119,30 @@ function toQuery(params: object): string {
   return s ? `?${s}` : "";
 }
 
+/** Download a protected file (sent with the session cookie) and save it under `filename`. */
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}${path}`, { credentials: "include" });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const body = await res.json();
+      if (typeof body?.detail === "string") detail = body.detail;
+    } catch {
+      /* not JSON */
+    }
+    if (res.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    throw new ApiError(detail || `Download failed (${res.status})`, res.status);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 export const api = {
   // Sign-in (Phase 4)
   me: () => apiFetch<SessionInfo>("/api/auth/me"),
@@ -120,6 +158,23 @@ export const api = {
   auditOverview: () => apiFetch<AuditOverview>("/api/audit/overview"),
   trusteeOverview: () => apiFetch<TrusteeOverview>("/api/trustee/overview"),
   centreOverview: () => apiFetch<CentreOverview>("/api/centre/overview"),
+
+  // Paper Generator (Phase 5) — Exam Controller only
+  examSetup: () => apiFetch<ExamSetup>("/api/exams/setup"),
+  exams: () => apiFetch<ExamInfo[]>("/api/exams"),
+  exam: (id: number) => apiFetch<ExamInfo>(`/api/exams/${id}`),
+  createExam: (input: ExamInput) => send<ExamInfo>("/api/exams", "POST", input),
+  updateExam: (id: number, input: Partial<ExamInput>) => send<ExamInfo>(`/api/exams/${id}`, "PATCH", input),
+  deleteExam: (id: number) => send<void>(`/api/exams/${id}`, "DELETE"),
+  paper: (examId: number) => apiFetch<PaperInfo>(`/api/exams/${examId}/paper`),
+  generatePaper: (examId: number) => send<PaperInfo>(`/api/exams/${examId}/paper/generate`, "POST", undefined, 30_000),
+  replacementCandidates: (examId: number, position: number) =>
+    apiFetch<ReplacementCandidate[]>(`/api/exams/${examId}/paper/items/${position}/candidates`),
+  replaceQuestion: (examId: number, position: number, questionId?: number) =>
+    send<ReplaceResult>(`/api/exams/${examId}/paper/items/${position}/replace`, "POST", { question_id: questionId ?? null }),
+  finalisePaper: (examId: number) => send<PaperInfo>(`/api/exams/${examId}/paper/finalise`, "POST", undefined, 60_000),
+  reopenPaper: (examId: number) => send<PaperInfo>(`/api/exams/${examId}/paper/reopen`, "POST"),
+  paperVariants: (examId: number) => apiFetch<PaperVariantInfo[]>(`/api/exams/${examId}/paper/variants`),
 
   health: () => apiFetch<HealthResponse>("/api/health"),
   overview: () => apiFetch<OverviewResponse>("/api/system/overview"),

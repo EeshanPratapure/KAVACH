@@ -507,3 +507,152 @@ export interface CentreOverview {
   device_bound: boolean;
   operators: number;
 }
+
+// ---------- Phase 5: exams, papers, centre variants ----------
+
+export interface Ref {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export interface CentreBrief {
+  id: number;
+  code: string;
+  name: string;
+  city: string;
+  state: string;
+  region: string;
+  mode: "online" | "offline";
+}
+
+export interface TopicSetup {
+  id: number;
+  code: string;
+  name: string;
+  eligible: number;
+  easy: number;
+  medium: number;
+  hard: number;
+  setters: number;
+}
+
+export interface PaperRules {
+  questions: number;
+  topics: number;
+  per_topic: number;
+  per_difficulty: number;
+  max_per_setter: number;
+}
+
+export interface ExamSetup {
+  rules: PaperRules;
+  topics: TopicSetup[];
+  centres: CentreBrief[];
+  default_instructions: string[];
+}
+
+export type PaperStatus = "draft" | "finalised" | "pending_approval" | "approved" | "distributed" | "revoked";
+
+export interface PaperSummary {
+  id: number;
+  code: string;
+  status: PaperStatus;
+  version: number;
+  sha256: string | null;
+  questions: number;
+  variants: number;
+  generated_by: string;
+  generated_at: string | null;
+  finalised_at: string | null;
+}
+
+export interface ExamInfo {
+  id: number;
+  code: string;
+  name: string;
+  exam_date: string;
+  duration_minutes: number;
+  instructions: string;
+  topic_order: number[];
+  centre_ids: number[];
+  centres: number;
+  online: number;
+  offline: number;
+  created_by: string;
+  created_at: string;
+  updated_at: string | null;
+  paper: PaperSummary | null;
+}
+
+export interface ExamInput {
+  name: string;
+  exam_date: string;
+  duration_minutes: number;
+  instructions: string;
+  topic_order: number[];
+  centre_ids: number[];
+}
+
+export interface PaperItem {
+  position: number;
+  question_id: number;
+  code: string;
+  text: string;
+  options: string[];
+  correct_index: number;
+  explanation: string;
+  difficulty: Difficulty;
+  topic: Ref;
+  setter: Ref;
+}
+
+export interface PaperCheck {
+  key: string;
+  label: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface PaperDistribution {
+  topics: { topic: Ref; total: number; easy: number; medium: number; hard: number }[];
+  setters: { setter: Ref; count: number }[];
+  difficulty: Record<Difficulty, number>;
+}
+
+export interface PaperInfo extends PaperSummary {
+  exam_id: number;
+  items: PaperItem[];
+  validation: { valid: boolean; checks: PaperCheck[] };
+  distribution: PaperDistribution;
+}
+
+export interface ReplacementCandidate {
+  question_id: number;
+  code: string;
+  text: string;
+  options: string[];
+  correct_index: number;
+  difficulty: Difficulty;
+  setter: Ref;
+  setter_in_paper: number;
+}
+
+export interface ReplaceResult {
+  replaced: string;
+  with_code: string;
+  paper: PaperInfo;
+}
+
+export interface PaperVariantInfo {
+  code: string;
+  centre: CentreBrief;
+  fingerprint: string;
+  created_at: string;
+}
+
+/** 409 body when the bank can't supply a valid paper. */
+export interface PaperShortage {
+  message: string;
+  shortages: { topic: string; topic_name: string; difficulty: Difficulty; available: number; needed: number; reason: string }[];
+}

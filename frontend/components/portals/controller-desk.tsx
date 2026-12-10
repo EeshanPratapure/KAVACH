@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { ApiErrorState } from "@/components/kavach/api-error";
+import { useUser } from "@/components/kavach/auth";
 import { FadeIn } from "@/components/kavach/motion";
 import { PageHeader } from "@/components/kavach/page-header";
 import { SectionCard } from "@/components/kavach/section-card";
@@ -29,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useApi } from "@/hooks/use-api";
 import { formatNumber } from "@/lib/format";
+import { hasPermission } from "@/lib/roles";
 import type { SetterInfo, TopicReadiness } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
@@ -78,6 +80,7 @@ function progress(s: SetterInfo) {
 }
 
 export function ControllerDesk() {
+  const canGenerate = hasPermission(useUser(), "papers.generate");
   const stats = useApi(api.questionStats);
   const readiness = useApi(api.readiness);
   const setters = useApi(api.setters);
@@ -170,7 +173,7 @@ export function ControllerDesk() {
         </SectionCard>
 
         <div className="flex flex-col gap-4">
-          <SectionCard title="Paper generation" description="Entry point for the next phase.">
+          <SectionCard title="Paper generation" description="Configure exams, generate papers and centre variants.">
             <div className="flex flex-col gap-4">
               <div className="flex items-start gap-3">
                 <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.04] text-primary ring-1 ring-border">
@@ -180,14 +183,18 @@ export function ControllerDesk() {
                   <p className="font-medium text-foreground">Intelligent Paper Generator</p>
                   <p className="mt-0.5 text-muted-foreground">
                     {r?.ready
-                      ? "The bank can supply a valid 90-question paper. The generator itself is built in the next phase."
-                      : "Resolve the readiness issues first. The generator itself is built in the next phase."}
+                      ? "The bank can supply a valid 90-question paper: 9 per topic, balanced difficulty, at most 6 per setter."
+                      : "Resolve the readiness issues first — the generator refuses to build a paper that breaks a rule."}
                   </p>
                 </div>
               </div>
-              <Button variant="outline" nativeButton={false} render={<Link href="/papers" />}>
-                Open Paper Generator <ArrowRight data-icon="inline-end" />
-              </Button>
+              {canGenerate ? (
+                <Button variant="outline" nativeButton={false} render={<Link href="/papers" />}>
+                  Open Paper Generator <ArrowRight data-icon="inline-end" />
+                </Button>
+              ) : (
+                <p className="text-xs text-subtle">Only the Exam Controller can generate papers (separation of duties).</p>
+              )}
             </div>
           </SectionCard>
           <SectionCard title="Approved by topic" description="Toward 300 per topic.">

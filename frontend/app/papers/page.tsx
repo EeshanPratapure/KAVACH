@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 
-import { ModulePlaceholder } from "@/components/kavach/module-placeholder";
+import { PapersHome } from "@/components/papers/papers-home";
 
 export const metadata: Metadata = { title: "Paper Generator" };
 
 export default function Page() {
-  return <ModulePlaceholder href="/papers" />;
+  return <PapersHome />;
 }
 
 // Pages wait for the sign-in check in AuthGate, so navigation into them can't be instant.

@@ -33,7 +33,11 @@ class Settings(BaseSettings):
     # password is generated per account and written to backend/keys/demo-accounts.txt (git-ignored).
     demo_password: str = ""
 
-    # Twilio WhatsApp Sandbox (Phase 5). Leave empty to use simulation mode.
+    # Paper DNA (Phase 5): AES-256 key that encrypts each centre variant's question/option mapping.
+    # Created automatically on first use. Git-ignored — back it up: without it mappings can't be read.
+    dna_key_file: str = str(BASE_DIR / "keys" / "paper-dna.key")
+
+    # Twilio WhatsApp Sandbox (Phase 6). Leave empty to use simulation mode.
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
     twilio_whatsapp_from: str = ""

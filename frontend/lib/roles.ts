@@ -43,7 +43,8 @@ export const ROUTE_ACCESS: Record<string, RoleCode[]> = {
   "/centre": ["CENTRE_OPERATOR"],
   "/auditor": [ADMIN, "AUDIT_OFFICER"],
   "/questions": [ADMIN, CONTROLLER],
-  "/papers": [ADMIN, CONTROLLER],
+  // Separation of duties: only the Exam Controller builds papers and sees answer keys.
+  "/papers": [CONTROLLER],
   "/approvals": [ADMIN, CONTROLLER, "TRUSTEE"],
   "/notifications": [ADMIN, CONTROLLER, "TRUSTEE"],
   "/offline-vault": [ADMIN, CONTROLLER, "CENTRE_OPERATOR"],

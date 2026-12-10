@@ -28,7 +28,7 @@ supports offline centres and helps investigate suspected leaks. Built solo by a 
 8. Audit Logs — creation, approvals, distribution, offline opening, hash checks, investigations
 9. Role-based access — six roles (Super Admin, Exam Controller, Question Setter, Trustee, Centre Operator, Audit Officer), sign-in, per-role portals
 
-Build order: Phase 4 = roles (done), 5 = Paper Generator, 6 = Trustee approval + WhatsApp, 7 = Offline vault, 8 = Paper DNA, 9 = integration.
+Build order: Phase 4 = roles (done), 5 = Paper Generator + Paper DNA variants (done), 6 = Trustee approval + WhatsApp, 7 = Offline vault, 8 = Leak detection, 9 = integration.
 
 ## Stack
 
@@ -73,6 +73,8 @@ KAVACH/
 - Roles (Phase 4): permissions are defined in `backend/utils/roles.py` and synced to the DB on every start. Protect every new endpoint with `user: User = Depends(require("perm.code"))` from `services/auth.py`, and log actions with `actor_label(user)`. Setters only ever see their own questions (404 for others); nobody reviews a question they wrote. The frontend mirror is `frontend/lib/roles.ts` (`ROUTE_ACCESS`, longest prefix wins, unknown paths denied) — keep it in step with `roles.py`, and add new pages to `lib/navigation.ts`. Backend enforcement is the real control; the UI only hides things.
 - Auth routes: `/api/auth/*` (login/logout/me/change-password); role dashboards in `routes/portals.py`. Demo account passwords live in git-ignored `backend/keys/demo-accounts.txt`. Open the app on `localhost:3000`, not `127.0.0.1` (SameSite cookie). Tests: the `client` fixture is signed in as `controller`; use `auth("setter01")` for Bearer headers and `anon` for signed-out requests.
 - Every page except `/login` waits for the client-side AuthGate, so gated pages export `instant = false` (otherwise Next 16 logs dev-only "instant navigation" errors). Add it to new pages too.
+- Paper Generator (Phase 5): `services/paper_generator.py` (max-flow selection, `validate_paper`, replacement, `paper_hash`), `services/paper_dna.py` (variants + AES-256-GCM mapping, key in `backend/keys/paper-dna.key`), `services/paper_pdf.py` (PyMuPDF Story; one block per question so none splits across pages), `routes/papers.py` (`/api/exams/*`, `papers.generate` = Exam Controller only). Paper questions are snapshotted; never read live bank rows when rendering a paper. No API may return a variant's mapping. Mutations use the `transaction()` helper (all or nothing). Dynamic routes (`app/papers/[examId]`) read `params` inside `<Suspense>` (cacheComponents).
+- `init_db()` also rebuilds an EMPTY table that still has required columns the model dropped; a non-empty one stops startup with a reset hint.
 
 ## Design system (highest priority)
 

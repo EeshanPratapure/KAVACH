@@ -1,6 +1,6 @@
 """Test setup: every test session uses a fresh temporary SQLite database, never kavach.db,
 Gemini is unconfigured unless a test patches it, and the demo accounts share a test-only password
-(the generated accounts file goes to a temp folder, not backend/keys)."""
+(the generated accounts file and the Paper DNA key go to a temp folder, not backend/keys)."""
 
 import os
 import sys
@@ -12,6 +12,7 @@ import pytest
 _tmp = Path(tempfile.mkdtemp(prefix="kavach-test-"))
 os.environ["DATABASE_URL"] = f"sqlite:///{(_tmp / 'test.db').as_posix()}"
 os.environ["GEMINI_API_KEY"] = ""
+os.environ["DNA_KEY_FILE"] = str(_tmp / "paper-dna.key")
 os.environ["DEMO_PASSWORD"] = TEST_PASSWORD = "test-only-password-1"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

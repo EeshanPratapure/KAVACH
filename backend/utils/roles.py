@@ -12,7 +12,7 @@ PERMISSIONS: dict[str, str] = {
     "questions.review": "Approve or reject submitted questions and clear duplicate flags",
     "topics.manage": "Edit topic names and descriptions",
     "setters.read": "View every setter's contribution progress",
-    "papers.generate": "Generate examination papers (future phase)",
+    "papers.generate": "Configure exams, generate papers and centre variants, export papers and answer keys",
     "papers.approve": "Approve examination papers as a trustee (future phase)",
     "centre.view_own": "View the examination centre linked to this account",
     "audit.read": "Read the audit log and verify its hash chain",
@@ -23,7 +23,8 @@ ROLES: dict[str, dict] = {
     "SUPER_ADMIN": {
         "name": "Super Admin",
         "description": "Oversees the platform, accounts and roles.",
-        "permissions": list(PERMISSIONS),
+        # Separation of duties: only the Exam Controller builds papers and sees answer keys.
+        "permissions": [p for p in PERMISSIONS if p != "papers.generate"],
     },
     "EXAM_CONTROLLER": {
         "name": "Exam Controller",

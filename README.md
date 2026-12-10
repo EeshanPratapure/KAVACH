@@ -15,10 +15,10 @@ investigate suspected leaks.
 | 2 | Command Centre dashboard | ✅ Done |
 | 3 | Question Vault: manual entry, Gemini generation, OCR import, duplicate detection, review | ✅ Done |
 | 4 | Role-based access: sign-in, six roles, permissions, Setter / Controller portals, role dashboards | ✅ Done |
-| 5 | Intelligent Paper Generator and validation | Planned |
+| 5 | Paper Generator: exam setup, rule-checked 90-question papers, replacement, centre variants (Paper DNA), PDFs | ✅ Done |
 | 6 | Trustee Approval and WhatsApp notifications | Planned |
 | 7 | Encryption and Offline Examination Vault | Planned |
-| 8 | Paper DNA and Leak Detection | Planned |
+| 8 | Leak Detection (traces a leaked copy using the Phase 5 Paper DNA) | Planned |
 | 9 | Integration, testing, polish, demo prep | Planned |
 
 ## Stack
@@ -26,7 +26,8 @@ investigate suspected leaks.
 - **Frontend** — Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui (Base UI), Lucide, Framer Motion, Recharts
 - **Backend** — Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2, SQLite, pytest
 - **Question Vault** — Google Gemini (`google-genai` SDK), PaddleOCR 3 + PaddlePaddle (CPU), PyMuPDF, RapidFuzz
-- **Planned** — `cryptography`, PWA / IndexedDB / Web Crypto, Twilio WhatsApp Sandbox
+- **Papers** — PyMuPDF (PDF layout with built-in fonts), `cryptography` (AES-256-GCM for Paper DNA)
+- **Planned** — PWA / IndexedDB / Web Crypto, Ed25519 tokens, Twilio WhatsApp Sandbox
 
 ## Run locally (Windows PowerShell)
 
@@ -108,8 +109,8 @@ All data is synthetic and generated deterministically by `backend/sample_data/se
 
 | Role | Demo account(s) | Can do |
 |---|---|---|
-| Super Admin | `admin` | Everything; accounts and permission matrix |
-| Exam Controller | `controller` | Whole question bank, review, topics, setter monitor, bank readiness |
+| Super Admin | `admin` | Everything except paper generation; accounts and permission matrix |
+| Exam Controller | `controller` | Whole question bank, review, topics, setter monitor, bank readiness, **Paper Generator** (only this role) |
 | Question Setter | `setter01` … `setter40` | Only their own questions: draft, edit, submit, resubmit after rejection |
 | Trustee | `trustee1` … `trustee5` | Trustee desk (approval workflow arrives in Phase 6) |
 | Centre Operator | `centre.online`, `centre.offline` | Their own centre (package workflow arrives in Phase 7) |
@@ -134,6 +135,37 @@ All data is synthetic and generated deterministically by `backend/sample_data/se
 - **Limits (prototype):** no MFA, the lockout counter is in memory, and one browser holds one
   session at a time (use a private window to sign in as a second role).
 
+## Paper Generator (Phase 5)
+
+Exam Controller only (`papers.generate`; the Super Admin is deliberately excluded — separation of duties).
+
+1. **Configure** an exam: name, date and time, duration, candidate instructions, the order of the 10
+   topic sections, and the centres (all / online / offline / hand-picked).
+2. **Generate.** The backend picks exactly 90 **approved, non-duplicate** questions: 9 per topic, 3 easy +
+   3 medium + 3 hard per topic (30/30/30), at most 6 from any setter, no repeated question or text. The
+   setter limit is solved as a maximum-flow problem, so if any valid paper exists it is found; if none
+   exists the API returns `409` with the exact shortage (e.g. *"Physics has only 2 approved hard
+   questions"*) and nothing is saved. Each question is **snapshotted** (text, options, correct answer,
+   explanation) so later edits in the bank never change a generated paper. Every rule is re-checked
+   from the saved rows and shown as a validation report.
+3. **Review and replace.** Any question can be swapped for a candidate that keeps every rule (same topic
+   and difficulty, setter stays ≤ 6, not already in the paper); the backend re-validates each swap.
+4. **Finalise.** Locks the content, fixes the paper's SHA-256 (what trustees will approve in Phase 6) and
+   creates one **variant per centre**: same 90 questions and difficulty mix, questions shuffled inside each
+   section, options shuffled per question, its own Paper ID (`KVP-2027-001-V001`). The original-to-variant
+   mapping (**Paper DNA**) is stored only encrypted with AES-256-GCM (key in git-ignored
+   `backend/keys/paper-dna.key`, bound to its paper/variant/centre) and is never returned by any API — it
+   is kept for leak investigation in Phase 8. A finalised paper can be reopened (variants discarded) until
+   it is sent for approval.
+5. **Export PDFs:** master paper, master answer key (with explanations), and per-centre paper and answer
+   key. Candidate papers are built from a structure that has no answer fields; answer keys are stamped
+   RESTRICTED on every page. Every export is audited.
+
+Generation, replacement and finalising each run in one database transaction — saved completely or not
+at all. **Back up `backend/keys/paper-dna.key`:** without it, existing variants can't be decrypted. The
+key sits on the same machine as the database, so this protects a copied database or export, not a
+compromised server.
+
 ## Live vs demo data
 
 The Command Centre reads **live** figures from `GET /api/dashboard/summary` (centres, question bank,
@@ -153,5 +185,6 @@ frontend/   Next.js app — app/ (routes), components/kavach (design system), co
 
 Copy `backend/.env.example` to `backend/.env` for local settings: `GEMINI_API_KEY` and
 `GEMINI_MODEL` for AI generation (free key from Google AI Studio), sign-in settings
-(`DEMO_PASSWORD`, `SESSION_HOURS`, `SESSION_COOKIE_SECURE`), Twilio credentials in Phase 6.
+(`DEMO_PASSWORD`, `SESSION_HOURS`, `SESSION_COOKIE_SECURE`), `DNA_KEY_FILE` (Paper DNA key location),
+Twilio credentials in Phase 6.
 `.env` files and private keys are git-ignored and must never be committed.
