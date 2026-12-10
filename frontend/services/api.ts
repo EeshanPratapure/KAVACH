@@ -1,4 +1,23 @@
-import type { DashboardSummary, HealthResponse, OverviewResponse } from "@/lib/types";
+import type {
+  AiStatus,
+  DashboardSummary,
+  GenerateInput,
+  GenerateResult,
+  HealthResponse,
+  OcrResult,
+  OcrStatus,
+  OverviewResponse,
+  ParsedQuestion,
+  Question,
+  QuestionInput,
+  QuestionPage,
+  QuestionQuery,
+  QuestionStats,
+  ReviewAction,
+  ReviewResult,
+  SetterInfo,
+  TopicInfo,
+} from "@/lib/types";
 
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -26,12 +45,17 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutM
       let detail = res.statusText;
       try {
         const body = await res.json();
-        detail = typeof body?.detail === "string" ? body.detail : detail;
+        if (typeof body?.detail === "string") detail = body.detail;
+        // FastAPI validation errors: [{loc, msg}, ...] -> first readable message
+        else if (Array.isArray(body?.detail) && body.detail[0]?.msg) {
+          detail = String(body.detail[0].msg).replace(/^Value error, /, "");
+        }
       } catch {
         /* response had no JSON body */
       }
       throw new ApiError(detail || `Request failed (${res.status})`, res.status);
     }
+    if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
   } catch (err) {
     if (err instanceof ApiError) throw err;
@@ -44,8 +68,63 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutM
   }
 }
 
+/** Send a JSON body (POST/PATCH) or no body (DELETE). */
+function send<T>(path: string, method: string, body?: unknown, timeoutMs?: number): Promise<T> {
+  return apiFetch<T>(
+    path,
+    {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    timeoutMs,
+  );
+}
+
+function toQuery(params: object): string {
+  const q = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "" && value !== null && value !== false) q.set(key, String(value));
+  }
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
 export const api = {
   health: () => apiFetch<HealthResponse>("/api/health"),
   overview: () => apiFetch<OverviewResponse>("/api/system/overview"),
   dashboard: () => apiFetch<DashboardSummary>("/api/dashboard/summary"),
+
+  // Question Vault (Phase 3)
+  questions: (query: QuestionQuery) => apiFetch<QuestionPage>(`/api/questions${toQuery(query)}`),
+  questionStats: () => apiFetch<QuestionStats>("/api/questions/stats"),
+  question: (id: number) => apiFetch<Question>(`/api/questions/${id}`),
+  createQuestion: (input: QuestionInput) => send<Question>("/api/questions", "POST", input),
+  createQuestions: (items: QuestionInput[]) =>
+    send<{ created: Question[]; duplicates_flagged: number }>("/api/questions/bulk", "POST", { items }),
+  updateQuestion: (id: number, input: Partial<QuestionInput>) => send<Question>(`/api/questions/${id}`, "PATCH", input),
+  deleteQuestion: (id: number) => send<void>(`/api/questions/${id}`, "DELETE"),
+  reviewQuestions: (ids: number[], action: ReviewAction, note = "") =>
+    send<ReviewResult>("/api/questions/review", "POST", { ids, action, note }),
+  scanDuplicates: () =>
+    send<{ checked: number; newly_flagged: number; suspected_total: number }>(
+      "/api/questions/scan-duplicates",
+      "POST",
+      undefined,
+      60_000,
+    ),
+  aiStatus: () => apiFetch<AiStatus>("/api/questions/ai-status"),
+  generateQuestions: (input: GenerateInput) => send<GenerateResult>("/api/questions/generate", "POST", input, 150_000),
+  ocrStatus: () => apiFetch<OcrStatus>("/api/questions/ocr-status"),
+  ocrUpload: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    // The first OCR run loads the PaddleOCR models, which can take a while.
+    return apiFetch<OcrResult>("/api/questions/ocr", { method: "POST", body: form }, 300_000);
+  },
+  parseText: (text: string) => send<{ candidates: ParsedQuestion[] }>("/api/questions/parse", "POST", { text }),
+  topics: () => apiFetch<TopicInfo[]>("/api/topics"),
+  updateTopic: (id: number, input: { name?: string; description?: string }) =>
+    send<TopicInfo>(`/api/topics/${id}`, "PATCH", input),
+  setters: () => apiFetch<SetterInfo[]>("/api/setters"),
 };

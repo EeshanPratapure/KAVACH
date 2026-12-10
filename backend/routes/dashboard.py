@@ -1,4 +1,5 @@
-"""Command Centre summary: one read-only endpoint aggregating live database figures."""
+"""Command Centre summary: one read-only endpoint aggregating live database figures.
+Drafts are not counted: a question counts once it has been submitted for review."""
 
 from datetime import datetime, timezone
 
@@ -55,7 +56,7 @@ def dashboard_summary(db: Session = Depends(get_db)) -> DashboardSummary:
             _count_if(Question.difficulty == "medium"),
             _count_if(Question.difficulty == "hard"),
         )
-        .join(Question, Question.topic_id == Topic.id, isouter=True)
+        .join(Question, (Question.topic_id == Topic.id) & (Question.status != "draft"), isouter=True)
         .group_by(Topic.id)
         .order_by(Topic.id)
     ).all()
@@ -80,7 +81,7 @@ def dashboard_summary(db: Session = Depends(get_db)) -> DashboardSummary:
             _count_if(Question.status == "pending"),
             _count_if(Question.status == "rejected"),
         )
-        .join(Question, Question.setter_id == Setter.id, isouter=True)
+        .join(Question, (Question.setter_id == Setter.id) & (Question.status != "draft"), isouter=True)
         .group_by(Setter.id)
         .order_by(Setter.id)
     ).all()

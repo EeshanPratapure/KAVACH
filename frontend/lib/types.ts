@@ -180,3 +180,176 @@ export interface OverviewResponse {
   recent_audit: AuditEntry[];
   rules: Record<string, number>;
 }
+
+// ---------- Question Vault (Phase 3) ----------
+
+export type Difficulty = "easy" | "medium" | "hard";
+export type QuestionStatus = "draft" | "pending" | "approved" | "rejected";
+export type QuestionSource = "manual" | "ai" | "ocr" | "seed";
+export type ReviewAction = "submit" | "approve" | "reject" | "clear_duplicate";
+
+export interface Ref {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export interface DuplicateInfo {
+  status: "none" | "suspected" | "cleared";
+  kind: "exact" | "similar" | null;
+  of_id: number | null;
+  of_code: string | null;
+  score: number | null;
+}
+
+export interface Question {
+  id: number;
+  code: string;
+  text: string;
+  subtopic: string;
+  options: string[];
+  correct_index: number;
+  explanation: string;
+  difficulty: Difficulty;
+  status: QuestionStatus;
+  source: QuestionSource;
+  source_detail: string;
+  topic: Ref;
+  setter: Ref;
+  duplicate: DuplicateInfo;
+  review_note: string;
+  created_at: string;
+  updated_at: string | null;
+  reviewed_at: string | null;
+}
+
+export interface QuestionPage {
+  items: Question[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface QuestionStats {
+  total: number;
+  draft: number;
+  pending: number;
+  approved: number;
+  rejected: number;
+  duplicates: number;
+  eligible_for_paper: number;
+  by_source: Record<string, number>;
+}
+
+export interface QuestionQuery {
+  search?: string;
+  topic_id?: number;
+  setter_id?: number;
+  status?: QuestionStatus;
+  difficulty?: Difficulty;
+  source?: QuestionSource;
+  duplicates?: boolean;
+  sort?: "code" | "created_at" | "updated_at" | "difficulty" | "status" | "topic" | "setter";
+  order?: "asc" | "desc";
+  page?: number;
+  page_size?: number;
+}
+
+export interface QuestionInput {
+  text: string;
+  subtopic: string;
+  options: string[];
+  correct_index: number;
+  explanation: string;
+  difficulty: Difficulty;
+  topic_id: number;
+  setter_id: number;
+  status?: "draft" | "pending";
+  source?: "manual" | "ocr";
+  source_detail?: string;
+}
+
+export interface ReviewResult {
+  action: ReviewAction;
+  updated: Question[];
+  skipped: { id: number; code: string | null; reason: string }[];
+}
+
+export interface GenerateInput {
+  topic_id: number;
+  setter_id: number;
+  difficulty: Difficulty;
+  count: number;
+  subtopic: string;
+  instructions: string;
+}
+
+export interface GenerateResult {
+  model: string;
+  requested: number;
+  created: Question[];
+  rejected: { index: number; text: string; reason: string }[];
+  duplicates_flagged: number;
+}
+
+export interface ParsedQuestion {
+  text: string;
+  options: string[];
+  correct_index: number | null;
+  warnings: string[];
+}
+
+export interface OcrResult {
+  filename: string;
+  sha256: string;
+  kind: "pdf" | "image";
+  pages: number;
+  method: string;
+  text: string;
+  candidates: ParsedQuestion[];
+  warnings: string[];
+}
+
+export interface AiStatus {
+  configured: boolean;
+  model: string;
+}
+
+export interface OcrStatus {
+  available: boolean;
+  engine: string;
+  detail: string;
+  max_mb: number;
+  max_pdf_pages: number;
+}
+
+export interface TopicInfo {
+  id: number;
+  code: string;
+  name: string;
+  description: string;
+  target: number;
+  submitted: number;
+  approved: number;
+  pending: number;
+  rejected: number;
+  draft: number;
+  easy: number;
+  medium: number;
+  hard: number;
+}
+
+export interface SetterInfo {
+  id: number;
+  code: string;
+  name: string;
+  institution: string;
+  quota: number;
+  primary_topic: Ref | null;
+  submitted: number;
+  approved: number;
+  pending: number;
+  rejected: number;
+  draft: number;
+  by_source: Record<string, number>;
+}

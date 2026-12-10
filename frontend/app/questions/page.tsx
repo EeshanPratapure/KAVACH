@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 
-import { ModulePlaceholder } from "@/components/kavach/module-placeholder";
+import { QuestionTable } from "@/components/questions/question-table";
 
 export const metadata: Metadata = { title: "Question Vault" };
 
-export default function Page() {
-  return <ModulePlaceholder href="/questions" />;
+export default function QuestionBankPage() {
+  return (
+    <QuestionTable
+      emptyDescription="Create a question, generate drafts with AI or import a document to get started."
+    />
+  );
 }

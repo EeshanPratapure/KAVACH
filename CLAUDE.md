@@ -50,7 +50,7 @@ KAVACH/
 - Frontend: `cd frontend; npm run dev` → http://localhost:3000
 - API base URL lives in `frontend/.env.local` as `NEXT_PUBLIC_API_URL=http://localhost:8000`.
 - Always use the backend virtualenv (`backend/.venv`), never global pip. Pin new packages in `backend/requirements.txt`.
-- The API seeds sample data on first start; `python -m sample_data.seed --reset` rebuilds the DB. There are no migrations: when models change, reset the DB.
+- The API seeds sample data on first start; `python -m sample_data.seed --reset` rebuilds the DB. New columns are added automatically on startup; for renamed/removed columns, reset the DB.
 - `.claude/launch.json` defines `kavach-backend` and `kavach-frontend` for the preview browser.
 
 ## Framework notes (learned in Phase 1)
@@ -64,6 +64,8 @@ KAVACH/
 - Chart colours are validated tokens in `globals.css` (`--viz-online` blue, `--viz-offline` teal, `--viz-easy/medium/hard` ramp, `--viz-neutral`). Blue + indigo failed the colour-blindness check — never use indigo as a second data series. Status colours (success/warning/danger) are for state only, always with an icon + label.
 - Grids that must shrink on phones need `grid-cols-1` (implicit grid tracks grow to content width).
 - On Windows, `uvicorn --reload` sometimes keeps serving old routes after a change; restart the server if a new endpoint returns 404.
+- Question Vault (Phase 3): only `services/question_bank.eligible_for_paper()` may feed the paper generator. Backend tests live in `backend/tests` (`python -m pytest -q`, temp DB). PaddleOCR on Windows needs `enable_mkldnn=False`. `init_db()` adds new nullable/defaulted columns automatically (forward-only), so small model additions no longer need a DB reset.
+- Base UI `Select` needs the `items` prop to show labels — use `components/questions/simple-select.tsx`. Don't call `python` in Bash on this machine (Store alias hangs); use `backend/.venv/Scripts/python.exe`.
 - Shared UI lives in `components/kavach/`: `PageHeader`, `SectionCard`, `StatCard`, `StatusBadge`, `HashDisplay`, `EmptyState`, `ApiErrorState`, `ModulePlaceholder`, `FadeIn`/`Stagger`/`AnimatedNumber`. When a module is built, set its `status` to `"live"` in `lib/navigation.ts`.
 
 ## Design system (highest priority)

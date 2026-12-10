@@ -16,6 +16,15 @@ class Settings(BaseSettings):
     # Comma-separated list of allowed frontend origins.
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
+    # Google Gemini (Phase 3) — question generation. Leave the key empty to disable AI generation.
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash"
+    gemini_timeout_seconds: int = 90
+
+    # OCR uploads (Phase 3).
+    upload_max_mb: int = 10
+    upload_max_pdf_pages: int = 10
+
     # Twilio WhatsApp Sandbox (Phase 5). Leave empty to use simulation mode.
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""

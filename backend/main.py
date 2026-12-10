@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from config import settings
-from routes import dashboard, system
+from routes import catalog, dashboard, questions, system
 from sample_data.seed import seed
 
 
@@ -35,6 +35,8 @@ app.add_middleware(
 
 app.include_router(system.router)
 app.include_router(dashboard.router)
+app.include_router(questions.router)
+app.include_router(catalog.router)
 
 
 @app.get("/", include_in_schema=False)

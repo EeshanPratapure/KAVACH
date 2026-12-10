@@ -13,7 +13,7 @@ investigate suspected leaks.
 |---|---|---|
 | 1 | Project setup, API ↔ UI connection, database, design system, navigation | ✅ Done |
 | 2 | Command Centre dashboard | ✅ Done |
-| 3 | Question Vault, uploads, OCR, duplicate detection | Planned |
+| 3 | Question Vault: manual entry, Gemini generation, OCR import, duplicate detection, review | ✅ Done |
 | 4 | Intelligent Paper Generator and validation | Planned |
 | 5 | Trustee Approval and WhatsApp notifications | Planned |
 | 6 | Encryption and Offline Examination Vault | Planned |
@@ -23,8 +23,9 @@ investigate suspected leaks.
 ## Stack
 
 - **Frontend** — Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui (Base UI), Lucide, Framer Motion, Recharts
-- **Backend** — Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2, SQLite
-- **Planned** — PaddleOCR, PyMuPDF, `cryptography`, PWA / IndexedDB / Web Crypto, Twilio WhatsApp Sandbox
+- **Backend** — Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2, SQLite, pytest
+- **Question Vault** — Google Gemini (`google-genai` SDK), PaddleOCR 3 + PaddlePaddle (CPU), PyMuPDF, RapidFuzz
+- **Planned** — `cryptography`, PWA / IndexedDB / Web Crypto, Twilio WhatsApp Sandbox
 
 ## Run locally (Windows PowerShell)
 
@@ -56,6 +57,12 @@ cd frontend; npm run dev
 
 Open http://localhost:3000
 
+**Run the backend tests** (they use a temporary database, never `kavach.db`):
+
+```powershell
+cd backend; .\.venv\Scripts\Activate.ps1; python -m pytest -q
+```
+
 **Reset the sample data** (deletes everything in the local database):
 
 ```powershell
@@ -72,6 +79,28 @@ All data is synthetic and generated deterministically by `backend/sample_data/se
   reasoning, computing, finance) and mixed easy / medium / hard difficulty
 - 5 trustees; release requires ≥ 3 distinct approvals
 - A hash-chained audit log (each entry stores the SHA-256 of the previous one)
+
+## Question Vault (Phase 3)
+
+- **Lifecycle:** `draft → pending → approved | rejected`. Saving never approves; OCR and AI questions
+  are always saved as drafts. Only **approved questions that are not flagged as duplicates** are
+  available to the paper generator (`services/question_bank.eligible_for_paper`).
+- **Gemini generation** runs only on the backend with `GEMINI_API_KEY` from `backend/.env`. Batches
+  of 10–20 MCQs are validated (4 distinct options, one correct answer) before saving. There is no
+  fallback: without a key, or when Gemini fails (invalid key, quota, timeout), the UI shows the error
+  and nothing is saved.
+- **OCR import** accepts PDF/PNG/JPG (≤ 10 MB, PDFs ≤ 10 pages; extension and file signature are both
+  checked). Text-based PDFs are read with PyMuPDF; scans and images with PaddleOCR (the first run
+  downloads its models). The extracted text and detected questions are shown for editing before
+  anything is saved. The file is not stored — only its SHA-256 goes into the audit log.
+- **Duplicate detection** flags, never deletes. *Exact*: same normalised text (SHA-256).
+  *Similar*: same topic, ≥ 85% RapidFuzz token-sort similarity, same numbers and same answer. A
+  flagged question can't be approved until a reviewer clears the flag or rejects it. "Scan whole
+  bank" checks existing questions too.
+- **Topics** (names/descriptions) are editable; codes and targets (300 per topic, 75 per setter)
+  are fixed. Drafts don't count towards targets or the dashboard.
+- Reviewer identity is a demo operator until sign-in arrives in Phase 5; every action is written to
+  the hash-chained audit log.
 
 ## Live vs demo data
 
@@ -90,5 +119,6 @@ frontend/   Next.js app — app/ (routes), components/kavach (design system), co
 
 ## Configuration
 
-Copy `backend/.env.example` to `backend/.env` for local settings (Twilio credentials in Phase 5).
+Copy `backend/.env.example` to `backend/.env` for local settings: `GEMINI_API_KEY` and
+`GEMINI_MODEL` for AI generation (free key from Google AI Studio), Twilio credentials in Phase 5.
 `.env` files and private keys are git-ignored and must never be committed.
