@@ -19,6 +19,7 @@ from models import Centre, CentrePackage, Exam, PackageEvent, User
 from schemas.distribution import (CentrePackages, CentreRow, DistributeIn, DistributeResult, DistributionCounts,
                                   DistributionExam, DistributionKey, DistributionOverview, PackageEventOut,
                                   PackageOut, RetryIn, SignedManifest, TransferIn, VerifyIn, VerifyResult)
+from services import airlock
 from services import approvals as appr
 from services import distribution as svc
 from services.audit import log_event
@@ -168,6 +169,11 @@ def retry_package(package_id: int, data: RetryIn, db: Session = Depends(get_db),
     actor = actor_label(user)
     with transaction(db):
         new = svc.retry(db, exam, pkg, actor, data.reason.strip())
+        revoked = airlock.revoke_for_package(db, pkg, actor, f"Package {pkg.code} reissued as {new.code}")
+        if revoked is not None:
+            log_event(db, category="security", action="AIRLOCK capsule revoked", actor=actor, target=revoked.code,
+                      severity="critical", details={"centre": pkg.centre.code, "reason": "package reissued"},
+                      commit=False)
         log_event(db, category="distribution", action="Centre package reissued", actor=actor, target=new.code,
                   severity="warning", details={"replaces": pkg.code, "centre": pkg.centre.code,
                                                "previous_status": previous, "reason": data.reason.strip()},

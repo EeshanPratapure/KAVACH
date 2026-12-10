@@ -1,6 +1,7 @@
 "use client";
 
-import { Building2, CircleDashed, History, KeyRound, PackageX, ShieldCheck, Wifi, WifiOff } from "lucide-react";
+import { Building2, CircleDashed, HardDriveDownload, History, KeyRound, PackageX, ShieldCheck, Wifi, WifiOff } from "lucide-react";
+import Link from "next/link";
 
 import { CentrePackageCard } from "@/components/distribution/centre-package-card";
 import { EventList, PackageStatusBadge } from "@/components/distribution/shared";
@@ -11,6 +12,7 @@ import { PageHeader } from "@/components/kavach/page-header";
 import { SectionCard } from "@/components/kavach/section-card";
 import { StatCard } from "@/components/kavach/stat-card";
 import { StatusBadge } from "@/components/kavach/status-badge";
+import { Button } from "@/components/ui/button";
 import { useApi } from "@/hooks/use-api";
 import { formatDate, formatNumber, formatTime } from "@/lib/format";
 import { api } from "@/services/api";
@@ -44,6 +46,11 @@ export function CentreDesk() {
                 <StatusBadge tone={ready ? "success" : "warning"} icon={ready ? <ShieldCheck /> : <CircleDashed />}>
                   {ready ? "READY" : "Not ready"}
                 </StatusBadge>
+              )}
+              {data.mode === "offline" && (
+                <Button size="sm" nativeButton={false} render={<Link href="/airlock" />}>
+                  <HardDriveDownload /> Open AIRLOCK vault
+                </Button>
               )}
             </div>
           )
@@ -98,9 +105,9 @@ export function CentreDesk() {
                       ["Centre ID", <span key="c" className="font-mono">{data.code}</span>],
                       ["Location", `${data.city}, ${data.state}`],
                       ["Region", data.region],
-                      ["Mode", data.mode === "offline" ? "Offline — package arrives by recorded physical transfer" : "Online — package downloads through this portal"],
+                      ["Mode", data.mode === "offline" ? "Offline — package and authorization capsule are provisioned into the AIRLOCK vault" : "Online — package downloads through this portal"],
                       ["Operators", formatNumber(data.operators)],
-                      ["Device key", data.device_bound ? "Registered" : "Not registered (arrives with the Offline Vault)"],
+                      ["Device key", data.device_bound ? "AIRLOCK vault registered" : data.mode === "offline" ? "Not registered — open the AIRLOCK vault" : "Not needed for online centres"],
                     ]}
                   />
                 )}

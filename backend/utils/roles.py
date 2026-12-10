@@ -19,6 +19,7 @@ PERMISSIONS: dict[str, str] = {
     "centre.packages": "Download and verify the encrypted paper package of the centre linked to this account",
     "distribution.read": "View package distribution status across all centres",
     "distribution.manage": "Distribute approved papers to centres, retry failed deliveries and record offline transfers",
+    "airlock.custody": "Register the centre's AIRLOCK vault, enrol as a release custodian and synchronise its audit",
     "audit.read": "Read the audit log and verify its hash chain",
     "users.manage": "View user accounts and the role-permission matrix",
 }
@@ -31,7 +32,8 @@ ROLES: dict[str, dict] = {
         # trustees decide on papers. The Super Admin can watch both, not act. Distribution is run by the
         # Exam Controller; packages are downloaded only by each centre's own operator.
         "permissions": [p for p in PERMISSIONS if p not in ("papers.generate", "papers.approve",
-                                                            "distribution.manage", "centre.packages")],
+                                                            "distribution.manage", "centre.packages",
+                                                            "airlock.custody")],
     },
     "EXAM_CONTROLLER": {
         "name": "Exam Controller",
@@ -55,7 +57,7 @@ ROLES: dict[str, dict] = {
     "CENTRE_OPERATOR": {
         "name": "Centre Operator",
         "description": "Downloads and verifies the sealed paper package for one centre only.",
-        "permissions": ["centre.view_own", "centre.packages"],
+        "permissions": ["centre.view_own", "centre.packages", "airlock.custody"],
     },
     "AUDIT_OFFICER": {
         "name": "Audit Officer",

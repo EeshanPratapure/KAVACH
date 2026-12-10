@@ -1,5 +1,6 @@
 """Importing this package registers every table with SQLAlchemy."""
 
+from models.airlock import AirlockEvent, AuthorizationCapsule, CustodianKey, VaultDevice
 from models.approval import ApprovalRound, Notification, ReviewChallenge, TrusteeDecision
 from models.audit import AuditLog
 from models.distribution import CentrePackage, PackageEvent
@@ -10,6 +11,10 @@ from models.paper import Paper, PaperDNA, PaperQuestion, PaperVariant
 from models.question import Question
 
 __all__ = [
+    "AirlockEvent",
+    "AuthorizationCapsule",
+    "CustodianKey",
+    "VaultDevice",
     "ApprovalRound",
     "AuditLog",
     "Centre",

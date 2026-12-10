@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     package_dir: str = str(BASE_DIR / "packages")
     package_key_file: str = str(BASE_DIR / "keys" / "package-master.key")
     distribution_key_file: str = str(BASE_DIR / "keys" / "distribution.ed25519")
+    # AIRLOCK (Phase 8): the release window written into each authorization capsule —
+    # from this many minutes before the exam start until the end of the exam plus the grace period.
+    airlock_release_lead_minutes: int = 30
+    airlock_release_grace_minutes: int = 30
 
     # Twilio WhatsApp Sandbox (Phase 6). Leave empty to use the labelled simulation mode.
     twilio_account_sid: str = ""

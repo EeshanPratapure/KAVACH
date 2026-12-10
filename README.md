@@ -18,8 +18,8 @@ investigate suspected leaks.
 | 5 | Paper Generator: exam setup, rule-checked 90-question papers, replacement, centre variants (Paper DNA), PDFs | ✅ Done |
 | 6 | Trustee portal, 3-of-5 Ed25519-signed approval, WhatsApp notifications (Twilio or labelled simulation) | ✅ Done |
 | 7 | Centre portal and secure online distribution: sealed AES-256-GCM packages, signed manifests, resumable verified downloads, offline transfers | ✅ Done |
-| 8 | Offline Examination Vault (opening sealed packages at the centre) and Leak Detection (Paper DNA) | Planned |
-| 9 | Integration, testing, polish, demo prep | Planned |
+| 8 | KAVACH AIRLOCK: signed Trustee Authorization Capsules, two-channel provisioning, offline browser vault, dual-custody release, synchronised local audit | ✅ Done |
+| 9 | Leak Detection (Paper DNA), integration, testing, polish, demo prep | Planned |
 
 ## Stack
 
@@ -29,7 +29,7 @@ investigate suspected leaks.
 - **Papers** — PyMuPDF (PDF layout with built-in fonts), `cryptography` (AES-256-GCM for Paper DNA)
 - **Approval** — `cryptography` Ed25519 signatures; Twilio WhatsApp Sandbox over its REST API (`httpx`), optional
 - **Distribution** — `cryptography` (AES-256-GCM packages, Ed25519 manifests); Web Crypto (SHA-256, Ed25519) in the centre portal
-- **Planned** — PWA / IndexedDB offline opening, Ed25519 centre release tokens
+- **AIRLOCK** — Web Crypto (Ed25519 device key, ECDH P-256 + HKDF + AES-256-GCM key halves, PBKDF2), IndexedDB, a service worker for the vault page
 
 ## Run locally (Windows PowerShell)
 
@@ -115,7 +115,7 @@ All data is synthetic and generated deterministically by `backend/sample_data/se
 | Exam Controller | `controller` | Whole question bank, review, topics, setter monitor, bank readiness, **Paper Generator** (only this role), submits papers for approval |
 | Question Setter | `setter01` … `setter40` | Only their own questions: draft, edit, submit, resubmit after rejection |
 | Trustee | `trustee1` … `trustee5` | Review submitted papers and approve or reject them (signed); approval history |
-| Centre Operator | `centre.online`, `centre.offline`, `op.<centre id>` | Download and verify their own centre's sealed package only |
+| Centre Operator | `centre.online`, `centre.offline`, `op.<centre id>`, `op2.<centre id>` | Their own centre only: download and verify its package; at offline centres, run the AIRLOCK vault as custodian A or B |
 | Audit Officer | `auditor` | Audit log, security events and approval register, read-only |
 
 - **Passwords are never hard-coded.** On first start the API creates the 50 demo accounts with
@@ -246,6 +246,58 @@ cd backend; .\.venv\Scripts\python.exe -m sample_data.accounts --centre-operator
 backend machine, so this protects against substituted, corrupted or wrong-centre packages and a copied
 database — not against someone who controls the server.
 
+## KAVACH AIRLOCK — offline centres (Phase 8)
+
+The 100 offline centres have no internet on exam day. AIRLOCK authorises the release **in advance** and lets the
+centre verify everything locally. Pages: **AIRLOCK Control** (`/offline-vault`, Exam Controller; admin and
+auditor read-only) and the centre's **AIRLOCK Vault** (`/airlock`, opened from the Centre Desk).
+
+1. **Vault and custodians (online, ahead of time).** An operator registers the centre's computer: the browser makes a
+   non-extractable Ed25519 **device key** and KAVACH stores only its public half. The vault pins the KAVACH signing
+   key (trust on first use) and a trustee key list signed by it. Two **different** operators of the centre, each
+   signed in as themselves, enrol as **custodian A** and **custodian B**: each gets a P-256 key pair made in the
+   browser; the private key is stored only encrypted under that custodian's passphrase (PBKDF2 + AES-256-GCM).
+2. **Trustee Authorization Capsule (TAC).** After 3-of-5 approval the controller issues a capsule per centre. It is
+   signed with Ed25519 and binds exam ID, centre ID, paper and variant, the package's SHA-256, the approval round and
+   its hash, and the **release policy** (window from 30 min before the start to 30 min after the end, one release,
+   dual custody). It carries every approving trustee's exact signed decision (the approval evidence), all for the
+   same round and paper hash. The package key is split into two random halves (XOR); each half is encrypted to one
+   custodian (ECDH P-256 + HKDF-SHA256 + AES-256-GCM). The capsule holds no usable key on its own.
+3. **Two channels.** The sealed package (Phase 7) and the capsule arrive **separately** — downloaded in advance or
+   carried as files (`.kvpkg`, `.kvtac`). The vault accepts them only together and only when every check passes, then
+   writes a **signed provisioning receipt**. Another centre's capsule or package is rejected.
+4. **Offline checks (no internet).** Capsule signature, centre binding, package hash, the 3 trustee signatures
+   against the pinned trustee keys (same round and paper hash), known revocations, the release window, and the clock:
+   the device time must not be behind the last signed KAVACH time or wound back, and each custodian confirms the start
+   on an independent clock.
+5. **Dual-custody release.** Custodian A and custodian B each enter their passphrase; each recovers only their half.
+   With both, the vault decrypts the package in memory, checks the content hash and shows the paper. The release is
+   recorded once; re-opening (e.g. after a page reload) needs both custodians again and is logged as a re-open. There
+   is no override code. The plaintext paper is never written to IndexedDB or the service-worker cache.
+6. **Audit and sync.** Every step (including refusals) becomes a local event signed by the device key and hash-chained
+   to the previous one. When the centre reconnects, **Sync audit** uploads them; the server verifies each signature and
+   the chain order, stores each event once (re-sent events are reported as duplicates), marks the package delivered
+   from the signed receipt, records who released it, and flags a release whose device time is outside the window.
+7. **Revocation.** The controller can revoke a capsule (reissuing a package revokes its capsule too). The notice is
+   signed; the vault honours it at its next sync or when a signed revocation file is carried in.
+
+**Second custodian accounts.** AIRLOCK needs two operators per offline centre. Create `op2.<centre id>` for each
+offline centre that has only one (random passwords appended to git-ignored `backend/keys/centre-operators.txt`):
+
+```powershell
+cd backend; .\.venv\Scripts\python.exe -m sample_data.accounts --airlock-custodians
+```
+
+**Honest limits.** This is a browser prototype, not hardware security:
+- Everything lives in one browser profile. Someone with the computer can copy the sealed package and the
+  passphrase-wrapped custodian keys and try to guess passphrases offline; clearing site data erases the vault
+  and its one-time release record. Production should hold custodian keys and the release counter in hardware
+  (TPM/HSM or a smart card per custodian).
+- A disconnected browser cannot prove the true time; the window and clock checks reduce, not remove, that risk.
+  Out-of-window releases are only detected when the audit syncs.
+- Emergency revocation **cannot reach a disconnected centre** until its next sync or an authorised transfer.
+- The backend that seals packages can also open them, and the vault trusts the key it pinned at registration.
+
 ## Live vs demo data
 
 The Command Centre reads **live** figures from `GET /api/dashboard/summary` (centres, question bank,
@@ -270,5 +322,6 @@ Copy `backend/.env.example` to `backend/.env` for local settings: `GEMINI_API_KE
 `GEMINI_MODEL` for AI generation (free key from Google AI Studio), sign-in settings
 (`DEMO_PASSWORD`, `SESSION_HOURS`, `SESSION_COOKIE_SECURE`), `DNA_KEY_FILE` (Paper DNA key location),
 `TRUSTEE_KEY_DIR` (trustee signing keys), `PACKAGE_DIR` / `PACKAGE_KEY_FILE` / `DISTRIBUTION_KEY_FILE`
-(centre packages and their keys) and the optional Twilio WhatsApp Sandbox settings.
+(centre packages and their keys), `AIRLOCK_RELEASE_LEAD_MINUTES` / `AIRLOCK_RELEASE_GRACE_MINUTES` (the capsule
+release window) and the optional Twilio WhatsApp Sandbox settings.
 `.env` files and private keys are git-ignored and must never be committed.

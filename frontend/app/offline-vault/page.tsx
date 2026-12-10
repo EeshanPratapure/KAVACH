@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 
-import { ModulePlaceholder } from "@/components/kavach/module-placeholder";
+import { AirlockConsole } from "@/components/airlock/airlock-console";
 
-export const metadata: Metadata = { title: "Offline Vault" };
+export const metadata: Metadata = { title: "AIRLOCK Control" };
 
 export default function Page() {
-  return <ModulePlaceholder href="/offline-vault" />;
+  return <AirlockConsole />;
 }
 
 // Pages wait for the sign-in check in AuthGate, so navigation into them can't be instant.

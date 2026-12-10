@@ -925,3 +925,89 @@ export interface CentrePackagesInfo {
 }
 
 export type TransferMedium = "courier" | "secure-usb" | "hand-delivery" | "other";
+
+// ---------- AIRLOCK (Phase 8) ----------
+
+export interface AirlockCapsuleInfo {
+  id: number;
+  code: string;
+  status: "active" | "revoked";
+  exam_code: string;
+  package_code: string;
+  round_code: string;
+  not_before: string;
+  not_after: string;
+  issued_by: string;
+  issued_at: string;
+  revoked_at: string | null;
+  revoked_by: string;
+  revoke_reason: string;
+  provisioned_at: string | null;
+  released_at: string | null;
+  released_by: string;
+  release_flag: string;
+}
+
+export type AirlockReadiness =
+  | "no_package" | "needs_device" | "needs_custodians" | "ready_to_issue" | "issued" | "provisioned" | "released" | "revoked" | "flagged";
+
+export interface AirlockCentreRow {
+  centre_id: number;
+  centre_code: string;
+  centre_name: string;
+  city: string;
+  operators: number;
+  device_key_id: string | null;
+  custodians: string[];
+  package_id: number | null;
+  package_code: string | null;
+  package_status: string | null;
+  capsule: AirlockCapsuleInfo | null;
+  last_sync_at: string | null;
+  synced_events: number;
+  readiness: AirlockReadiness;
+}
+
+export interface AirlockExamInfo {
+  id: number;
+  code: string;
+  name: string;
+  exam_date: string;
+  released: boolean;
+}
+
+export interface AirlockOverviewInfo {
+  exam: AirlockExamInfo | null;
+  exams: AirlockExamInfo[];
+  counts: {
+    centres: number;
+    with_package: number;
+    devices: number;
+    custodians_complete: number;
+    capsules_active: number;
+    provisioned: number;
+    released: number;
+    revoked: number;
+    flagged: number;
+  };
+  centres: AirlockCentreRow[];
+  not_before: string | null;
+  not_after: string | null;
+}
+
+export interface AirlockIssueResult {
+  issued: AirlockCapsuleInfo[];
+  skipped: { centre_code: string; reason: string }[];
+}
+
+export interface AirlockEventInfo {
+  event_id: string;
+  seq: number;
+  kind: string;
+  hash: string;
+  device_time: string | null;
+  received_at: string;
+  received_by: string;
+  capsule_code: string;
+  data: Record<string, unknown>;
+}

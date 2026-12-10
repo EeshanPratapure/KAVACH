@@ -12,6 +12,10 @@ Create one Centre Operator account for every centre that has none (Phase 7). Use
 "op.<centre id>" (e.g. op.kv-del-002); each gets a random password written to
 backend/keys/centre-operators.txt (git-ignored). Existing accounts and passwords are not touched:
     python -m sample_data.accounts --centre-operators
+
+AIRLOCK (Phase 8) needs two custodians at every offline centre. Create a second operator
+("op2.<centre id>") for each offline centre that has only one, same password file:
+    python -m sample_data.accounts --airlock-custodians
 """
 
 import sys
@@ -170,6 +174,33 @@ def create_centre_operators(db: Session, centre_ids: list[int] | None = None) ->
     return rows
 
 
+def create_second_custodians(db: Session, centre_ids: list[int] | None = None) -> list[tuple[str, str, str]]:
+    """A second CENTRE_OPERATOR for each offline centre that has fewer than two, so AIRLOCK dual custody
+    has two separately authenticated people. Returns (username, centre, password)."""
+    sync_roles(db)
+    role = db.scalar(select(Role).where(Role.code == "CENTRE_OPERATOR"))
+    query = select(Centre).where(Centre.mode == "offline").order_by(Centre.code)
+    if centre_ids is not None:
+        query = query.where(Centre.id.in_(centre_ids))
+    rows = []
+    for c in db.scalars(query):
+        staff = db.scalar(select(func.count()).select_from(User).where(User.centre_id == c.id, User.role_id == role.id,
+                                                                       User.is_active.is_(True)))
+        username = f"op2.{c.code.lower()}"
+        if staff >= 2 or db.scalar(select(User.id).where(User.username == username)):
+            continue
+        password = generate_password()
+        db.add(User(username=username, full_name=f"Second custodian · {c.code}", email="", role_id=role.id,
+                    password_hash=hash_password(password), centre_id=c.id))
+        rows.append((username, c.code, password))
+    db.flush()
+    if rows:
+        log_event(db, category="security", action="AIRLOCK custodian accounts created", actor="system (command line)",
+                  target=f"{len(rows)} accounts", details={"centres": len(rows), "password_source": "random"},
+                  commit=False)
+    return rows
+
+
 def _append_operators_file(rows: list[tuple[str, str, str]]) -> None:
     OPERATORS_FILE.parent.mkdir(parents=True, exist_ok=True)
     new = not OPERATORS_FILE.exists()
@@ -191,12 +222,25 @@ def centre_operators_command() -> None:
     print(f"Created {len(rows)} centre operator accounts." + (f" Passwords: {OPERATORS_FILE}" if rows else ""))
 
 
-__all__ = ["seed_accounts", "sync_roles", "reset_passwords", "create_centre_operators", "HOME_PATH"]
+def airlock_custodians_command() -> None:
+    init_db()
+    with SessionLocal() as db:
+        rows = create_second_custodians(db)
+        if rows:
+            _append_operators_file(rows)
+        db.commit()
+    print(f"Created {len(rows)} second-custodian accounts." + (f" Passwords: {OPERATORS_FILE}" if rows else ""))
+
+
+__all__ = ["seed_accounts", "sync_roles", "reset_passwords", "create_centre_operators", "create_second_custodians",
+           "HOME_PATH"]
 
 if __name__ == "__main__":
     if "--reset-passwords" in sys.argv:
         reset_passwords()
     elif "--centre-operators" in sys.argv:
         centre_operators_command()
+    elif "--airlock-custodians" in sys.argv:
+        airlock_custodians_command()
     else:
         print(__doc__)

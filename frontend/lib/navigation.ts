@@ -137,20 +137,20 @@ export const NAV_SECTIONS: NavSection[] = [
         keywords: ["distribution", "package", "centres", "download", "ready", "transfer", "offline", "online"],
       },
       {
-        title: "Offline Vault",
+        title: "AIRLOCK Control",
         href: "/offline-vault",
         icon: HardDriveDownload,
-        description: "Open sealed centre packages offline at exam time with a signed, centre-bound release token.",
+        description: "Offline centres: vaults, custodians, signed authorization capsules, revocation and synchronised release audit.",
         module: 6,
         phase: 8,
-        status: "planned",
+        status: "live",
         capabilities: [
-          "Uses the AES-256-GCM sealed packages from Centre Distribution",
-          "Ed25519-signed release tokens bound to a centre",
-          "Local verification and offline opening (PWA + IndexedDB)",
-          "Local audit records synced back later",
+          "Trustee Authorization Capsules (Ed25519) bound to centre, exam, paper, package hash and approval round",
+          "Package key split between two custodians — dual-custody release",
+          "Offline verification and release in the centre's browser vault",
+          "Signed, hash-chained local audit synchronised after reconnection",
         ],
-        keywords: ["offline", "encryption", "package", "centre", "token"],
+        keywords: ["offline", "airlock", "capsule", "custodian", "release", "revoke", "vault", "token"],
       },
       {
         title: "Paper DNA",
@@ -158,7 +158,7 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: Fingerprint,
         description: "Trace a suspected leaked copy back to its centre using the Paper DNA of each variant.",
         module: 7,
-        phase: 8,
+        phase: 9,
         status: "planned",
         capabilities: [
           "Uses the encrypted per-centre variants created in Phase 5",
@@ -231,6 +231,7 @@ export const WORKSPACE_ITEMS: NavItem[] = [
   ws({ title: "My Questions", href: "/setter/questions", icon: ListChecks, description: "Write, edit, submit and resubmit your questions.", keywords: ["draft", "submit", "my questions"] }),
   ws({ title: "Trustee Desk", href: "/trustee", icon: Gavel, description: "Papers awaiting your signed approval, your decisions and the approval history.", keywords: ["trustee", "approve"] }),
   ws({ title: "Centre Desk", href: "/centre", icon: Building2, description: "Download and verify your centre's sealed paper package; READY status and history.", keywords: ["centre", "operator", "package", "download", "verify", "ready"] }),
+  { title: "AIRLOCK Vault", href: "/airlock", icon: HardDriveDownload, description: "Offline centres: this computer's vault — provisioning, offline checks and dual-custody release.", phase: 8, status: "live", capabilities: [], keywords: ["airlock", "offline", "vault", "custodian", "release"] },
   ws({ title: "Audit Overview", href: "/auditor", icon: ScanEye, description: "Audit-chain integrity, security events and recent activity.", keywords: ["audit", "chain", "security", "logins"] }),
 ];
 

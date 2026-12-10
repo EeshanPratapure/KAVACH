@@ -50,15 +50,17 @@ export const ROUTE_ACCESS: Record<string, RoleCode[]> = {
   "/notifications": [ADMIN, CONTROLLER, "TRUSTEE", "AUDIT_OFFICER"],
   // Admin and auditor watch; only the Exam Controller distributes. Operators use /centre.
   "/distribution": [ADMIN, CONTROLLER, "AUDIT_OFFICER"],
-  "/offline-vault": [ADMIN, CONTROLLER, "CENTRE_OPERATOR"],
+  "/offline-vault": [ADMIN, CONTROLLER, "AUDIT_OFFICER"],
+  "/airlock": ["CENTRE_OPERATOR"],
   "/leak-detection": [ADMIN, CONTROLLER, "AUDIT_OFFICER"],
   "/audit": [ADMIN, "AUDIT_OFFICER"],
   "/settings": [ADMIN, CONTROLLER, "AUDIT_OFFICER"],
   "/account": ALL_ROLES,
 };
 
-/** Pages that need no sign-in. */
-export const PUBLIC_PATHS = ["/login"];
+/** Pages rendered without the sign-in gate. /airlock is the offline vault: it must open when the KAVACH
+ *  server is unreachable, so it does its own checks; every server call it makes still needs a session. */
+export const PUBLIC_PATHS = ["/login", "/airlock"];
 
 const matches = (pathname: string, prefix: string) =>
   prefix === "/" ? pathname === "/" : pathname === prefix || pathname.startsWith(prefix + "/");

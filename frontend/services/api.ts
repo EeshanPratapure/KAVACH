@@ -1,4 +1,8 @@
 import type {
+  AirlockCapsuleInfo,
+  AirlockEventInfo,
+  AirlockIssueResult,
+  AirlockOverviewInfo,
   AccessOverview,
   AiStatus,
   ApprovalRoundInfo,
@@ -206,6 +210,16 @@ export const api = {
     send<CentrePackageInfo>(`/api/distribution/packages/${packageId}/transfer`, "POST", { medium, reference }),
   exportOfflinePackage: (packageId: number, code: string) =>
     downloadFile(`/api/distribution/packages/${packageId}/file`, `${code}.kvpkg`),
+  // Phase 8: AIRLOCK control (controller manages; admin/auditor read)
+  airlockOverview: (examId: number | null) =>
+    apiFetch<AirlockOverviewInfo>(`/api/airlock/overview${examId ? `?exam_id=${examId}` : ""}`, {}, 20_000),
+  issueCapsules: (examId: number, centreIds: number[] | null) =>
+    send<AirlockIssueResult>(`/api/airlock/exams/${examId}/capsules`, "POST", { centre_ids: centreIds }, 120_000),
+  revokeCapsule: (capsuleId: number, reason: string) => send<AirlockCapsuleInfo>(`/api/airlock/capsules/${capsuleId}/revoke`, "POST", { reason }),
+  exportCapsule: (capsuleId: number, code: string) => downloadFile(`/api/airlock/capsules/${capsuleId}/file`, `${code}.kvtac`),
+  exportRevocations: (centreId: number, code: string) =>
+    downloadFile(`/api/airlock/centres/${centreId}/revocations`, `revocations-${code}.json`),
+  airlockEvents: (centreId: number) => apiFetch<AirlockEventInfo[]>(`/api/airlock/centres/${centreId}/events`),
   // Phase 7: centre operator (own centre only)
   myPackages: () => apiFetch<CentrePackagesInfo>("/api/centre/packages"),
   packageManifest: (packageId: number) => apiFetch<SignedManifestInfo>(`/api/centre/packages/${packageId}/manifest`),
