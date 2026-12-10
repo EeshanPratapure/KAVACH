@@ -1,0 +1,96 @@
+# KAVACH — Project Instructions for Claude
+
+**KAVACH** = Key-Authorized Verification and Audit for Confidential Exams.
+A secure examination management prototype that prevents paper leaks, controls distribution,
+supports offline centres and helps investigate suspected leaks. Built solo by a beginner for a
+~10-hour hackathon. Explain each step clearly; prefer the smallest honest working version.
+
+## Domain rules (never break these)
+
+| Rule | Value |
+|---|---|
+| Exam centres | 500 total — 400 online, 100 offline |
+| Question bank | 3,000 questions, 10 topics |
+| Setters | 40 setters × 75 questions each |
+| Paper | exactly 90 questions, exactly 9 per topic |
+| Setter cap | max 6 questions per setter per paper |
+| Trustees | 5 trustees, ≥ 3 **distinct** approvals to release a paper |
+
+## Modules
+
+1. Command Centre Dashboard — stats, setter/bank progress, approvals, alerts, audit feed
+2. Question Vault — manual entry, PDF/image upload, PaddleOCR, topic/setter/difficulty, duplicate detection, approval
+3. Intelligent Paper Generator — 90 Q / 9 per topic / ≤6 per setter, balanced difficulty, validation, PDF export
+4. Trustee Approval — per-trustee authenticated approval, SHA-256 paper hash, history
+5. WhatsApp Notifications — Twilio WhatsApp Sandbox; approval happens only in the KAVACH portal; simulation fallback
+6. Offline Examination Vault — AES-256-GCM packages, Ed25519-signed tokens, centre binding, PWA + IndexedDB, local audit
+7. Paper DNA & Leak Detection — centre-specific equivalent variants, OCR of leaked copy, similarity ranking, forensic report
+8. Audit Logs — creation, approvals, distribution, offline opening, hash checks, investigations
+
+## Stack
+
+- **frontend/** — Next.js (App Router) + React + TypeScript, Tailwind CSS, shadcn/ui, Lucide, Framer Motion, Recharts. PWA (service worker, IndexedDB, Web Crypto).
+- **backend/** — Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2.x, SQLite (`backend/kavach.db`).
+- **OCR** — PaddleOCR, PyMuPDF, Pillow. **Crypto** — `cryptography` (AES-256-GCM, SHA-256, Ed25519).
+- **Notifications** — Twilio WhatsApp Sandbox (optional; simulated when credentials are absent).
+- Everything runs locally and free. No Docker, no paid APIs, no paid hosting.
+
+## Layout
+
+```
+KAVACH/
+  frontend/   app/ components/ (ui/ = shadcn) services/ hooks/ lib/ public/
+  backend/    main.py database.py models/ schemas/ routes/ services/ utils/ sample_data/
+  README.md  CLAUDE.md  .gitignore
+```
+
+## Running locally (Windows, PowerShell)
+
+- Backend: `cd backend; .\.venv\Scripts\Activate.ps1; uvicorn main:app --reload --port 8000`
+- Frontend: `cd frontend; npm run dev` → http://localhost:3000
+- API base URL lives in `frontend/.env.local` as `NEXT_PUBLIC_API_URL=http://localhost:8000`.
+- Always use the backend virtualenv (`backend/.venv`), never global pip. Pin new packages in `backend/requirements.txt`.
+- The API seeds sample data on first start; `python -m sample_data.seed --reset` rebuilds the DB. There are no migrations: when models change, reset the DB.
+- `.claude/launch.json` defines `kavach-backend` and `kavach-frontend` for the preview browser.
+
+## Framework notes (learned in Phase 1)
+
+- Next.js **16** with `cacheComponents` + `partialPrefetching`. Read `frontend/AGENTS.md` and the docs in `frontend/node_modules/next/dist/docs/` before using unfamiliar Next APIs.
+- Pages fetch backend data **client-side** via `useApi(api.x)` (stable fetcher from `services/api.ts`); routes stay statically prerendered.
+- shadcn style is `base-nova` (Base UI, not Radix): compose with the `render` prop, not `asChild`. `DropdownMenuLabel` must sit inside `DropdownMenuGroup`.
+- React lint forbids synchronous `setState` in effects — set state from promise callbacks/subscriptions.
+- SQLite returns naive datetimes; response schemas use `UtcDatetime` so the browser gets UTC.
+- Shared UI lives in `components/kavach/`: `PageHeader`, `SectionCard`, `StatCard`, `StatusBadge`, `HashDisplay`, `EmptyState`, `ApiErrorState`, `ModulePlaceholder`, `FadeIn`/`Stagger`/`AnimatedNumber`. When a module is built, set its `status` to `"live"` in `lib/navigation.ts`.
+
+## Design system (highest priority)
+
+Premium, original dark identity — think Linear / Vercel / Raycast / Stripe quality. Not a generic admin template.
+
+- Surfaces: near-black background, graphite cards, hairline borders (low-contrast, 1px).
+- Accents: electric blue primary, subtle indigo secondary. Semantic: emerald = verified, amber = pending, rose = alert.
+- Font: Geist Sans (+ Geist Mono for hashes, IDs, code).
+- Generous whitespace, consistent spacing scale, rounded-xl cards, quiet shadows.
+- Collapsible sidebar, smooth Framer Motion micro-interactions (short, subtle — no bounce).
+- Avoid: heavy gradients, neon glow, decoration without purpose.
+- All colours are CSS-variable tokens in `globals.css`; components use tokens, never hard-coded hex.
+- Reuse components from `components/ui` and `components/kavach` before creating new ones.
+- Every page must be responsive and have loading, empty and error states.
+
+## Development rules
+
+- Work phase by phase (see README). Before coding: explain the plan, inspect files, list dependencies and files to change. After coding: run it, test it, fix errors, explain, give exact commands.
+- Keep code modular and simple. Preserve working features. Do not touch unrelated modules.
+- **Honesty:** never present a simulated feature as real. Label simulations in the UI (e.g. "Simulated — Twilio not configured"). Never claim production-grade security. Leak detection produces **investigative leads, not proof** — say so in the UI and reports.
+
+## Security & secrets
+
+- Never commit `.env`, API keys, passwords, Twilio credentials, private signing keys (`*.pem`, `backend/keys/`), the SQLite DB or uploaded files.
+- Secrets go in `backend/.env` (template: `backend/.env.example` with placeholder values only).
+- Ed25519 private keys are generated locally on first run and stored in `backend/keys/` (git-ignored).
+
+## Git rules
+
+- Use the existing GitHub repository **KAVACH**. Never create another repository.
+- Commit and push each completed, tested phase with a meaningful message (e.g. `Phase 2: Command Centre dashboard`).
+- Never force-push, rewrite history or run destructive git commands without explicit permission.
+- Check `git status` before every commit; make sure no secrets are staged.

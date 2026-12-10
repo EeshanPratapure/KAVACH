@@ -1,0 +1,176 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * KAVACH design tokens
+ * --------------------
+ * One dark identity: near-black canvas, graphite surfaces, hairline borders,
+ * electric-blue primary with a quiet indigo secondary. Components must use these
+ * tokens (bg-card, text-muted-foreground, text-success …) — never raw hex values.
+ */
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* KAVACH extensions */
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-border-strong: var(--border-strong);
+  --color-subtle: var(--subtle);
+  --color-indigo: var(--indigo);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* KAVACH is dark-only; the same tokens apply with or without the .dark class. */
+:root,
+.dark {
+  color-scheme: dark;
+  --radius: 0.625rem;
+
+  /* canvas & surfaces */
+  --background: oklch(0.142 0.005 265); /* near-black */
+  --surface: oklch(0.165 0.006 265); /* sidebar / sunken areas */
+  --card: oklch(0.182 0.007 265); /* graphite cards */
+  --surface-raised: oklch(0.215 0.008 265); /* hover, popovers */
+  --popover: oklch(0.2 0.008 265);
+
+  /* text */
+  --foreground: oklch(0.965 0.003 265);
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --muted-foreground: oklch(0.7 0.012 265);
+  --subtle: oklch(0.54 0.014 265);
+
+  /* lines */
+  --border: oklch(1 0 0 / 7%);
+  --border-strong: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 10%);
+
+  /* brand */
+  --primary: oklch(0.645 0.19 258); /* electric blue */
+  --primary-foreground: oklch(0.99 0 0);
+  --indigo: oklch(0.62 0.17 280);
+  --ring: oklch(0.645 0.19 258 / 55%);
+
+  /* semantic */
+  --success: oklch(0.74 0.15 162);
+  --warning: oklch(0.81 0.14 78);
+  --danger: oklch(0.67 0.2 18);
+  --info: oklch(0.72 0.13 230);
+  --destructive: var(--danger);
+
+  /* neutral fills used by shadcn components */
+  --secondary: oklch(0.235 0.008 265);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.235 0.008 265);
+  --accent: oklch(0.235 0.008 265);
+  --accent-foreground: var(--foreground);
+
+  /* charts: blue → indigo → cyan → emerald → amber */
+  --chart-1: var(--primary);
+  --chart-2: var(--indigo);
+  --chart-3: oklch(0.75 0.12 210);
+  --chart-4: var(--success);
+  --chart-5: var(--warning);
+
+  /* sidebar */
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--muted-foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(1 0 0 / 5%);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "ss01", "cv11";
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 35%, transparent);
+  }
+  /* quiet, thin scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: oklch(1 0 0 / 12%) transparent;
+  }
+}
+
+@layer components {
+  /* faint top glow behind page content — the only gradient in the system */
+  .kv-canvas {
+    background-image: radial-gradient(
+      1200px 420px at 50% -220px,
+      color-mix(in oklch, var(--primary) 9%, transparent),
+      transparent 70%
+    );
+  }
+  /* subtle dotted grid used behind hero / empty areas */
+  .kv-grid {
+    background-image: radial-gradient(oklch(1 0 0 / 6%) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+}

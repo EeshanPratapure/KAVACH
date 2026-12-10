@@ -1,0 +1,41 @@
+"""KAVACH API entry point.
+
+Run (from the backend folder, with the virtualenv active):
+    uvicorn main:app --reload --port 8000
+Interactive API docs: http://localhost:8000/docs
+"""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from config import settings
+from routes import system
+from sample_data.seed import seed
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Create tables and load sample data the first time the app starts.
+    if seed():
+        print("KAVACH: database was empty — sample data loaded.")
+    yield
+
+
+app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(system.router)
+
+
+@app.get("/", include_in_schema=False)
+def root() -> dict:
+    return {"app": settings.app_name, "docs": "/docs", "health": "/api/health"}
