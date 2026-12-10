@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from config import settings
 from database import get_db
-from models import AuditLog, Centre, Paper, Question, Setter, Topic, Trustee
+from models import AuditLog, Centre, Paper, Question, Setter, Topic, Trustee, User
 from schemas.system import (
     AuditEntryOut,
     CountBreakdown,
@@ -18,6 +18,7 @@ from schemas.system import (
     TopicStat,
 )
 from services.audit import verify_chain
+from services.auth import require
 from utils.constants import rules_dict
 
 router = APIRouter(prefix="/api", tags=["system"])
@@ -42,7 +43,7 @@ def health(db: Session = Depends(get_db)) -> HealthResponse:
 
 
 @router.get("/system/overview", response_model=OverviewResponse)
-def overview(db: Session = Depends(get_db)) -> OverviewResponse:
+def overview(db: Session = Depends(get_db), _user: User = Depends(require("system.read"))) -> OverviewResponse:
     count = lambda model: db.scalar(select(func.count(model.id))) or 0  # noqa: E731
 
     online = db.scalar(select(func.count(Centre.id)).where(Centre.mode == "online")) or 0

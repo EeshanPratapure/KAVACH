@@ -103,7 +103,7 @@ export function InterfaceKit() {
                 <DialogHeader>
                   <DialogTitle>Confirm paper approval</DialogTitle>
                   <DialogDescription>
-                    Example only. In Phase 5, trustees will confirm approval of a specific paper hash in a dialog like
+                    Example only. In Phase 6, trustees will confirm approval of a specific paper hash in a dialog like
                     this.
                   </DialogDescription>
                 </DialogHeader>

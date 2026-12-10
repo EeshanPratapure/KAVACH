@@ -8,7 +8,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Centre, Paper, Question, Setter, Topic, Trustee
+from models import Centre, Paper, Question, Setter, Topic, Trustee, User
 from schemas.dashboard import (
     CentreSummary,
     DashboardSummary,
@@ -18,6 +18,7 @@ from schemas.dashboard import (
     TopicProgress,
     TrusteeIdentity,
 )
+from services.auth import require
 from utils import constants as C
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
@@ -30,7 +31,7 @@ def _count_if(condition):
 
 
 @router.get("/summary", response_model=DashboardSummary)
-def dashboard_summary(db: Session = Depends(get_db)) -> DashboardSummary:
+def dashboard_summary(db: Session = Depends(get_db), _user: User = Depends(require("dashboard.view"))) -> DashboardSummary:
     # --- centres, grouped by region ---
     region_rows = db.execute(
         select(Centre.region, _count_if(Centre.mode == "online"), _count_if(Centre.mode == "offline"))

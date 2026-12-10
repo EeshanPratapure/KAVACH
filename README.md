@@ -14,11 +14,12 @@ investigate suspected leaks.
 | 1 | Project setup, API ↔ UI connection, database, design system, navigation | ✅ Done |
 | 2 | Command Centre dashboard | ✅ Done |
 | 3 | Question Vault: manual entry, Gemini generation, OCR import, duplicate detection, review | ✅ Done |
-| 4 | Intelligent Paper Generator and validation | Planned |
-| 5 | Trustee Approval and WhatsApp notifications | Planned |
-| 6 | Encryption and Offline Examination Vault | Planned |
-| 7 | Paper DNA and Leak Detection | Planned |
-| 8 | Integration, testing, polish, demo prep | Planned |
+| 4 | Role-based access: sign-in, six roles, permissions, Setter / Controller portals, role dashboards | ✅ Done |
+| 5 | Intelligent Paper Generator and validation | Planned |
+| 6 | Trustee Approval and WhatsApp notifications | Planned |
+| 7 | Encryption and Offline Examination Vault | Planned |
+| 8 | Paper DNA and Leak Detection | Planned |
+| 9 | Integration, testing, polish, demo prep | Planned |
 
 ## Stack
 
@@ -55,7 +56,8 @@ API docs: http://localhost:8000/docs
 cd frontend; npm run dev
 ```
 
-Open http://localhost:3000
+Open http://localhost:3000 and sign in (see [Sign-in and roles](#sign-in-and-roles)). Use
+`localhost`, not `127.0.0.1` — the session cookie is only sent to the API on the same site.
 
 **Run the backend tests** (they use a temporary database, never `kavach.db`):
 
@@ -99,8 +101,38 @@ All data is synthetic and generated deterministically by `backend/sample_data/se
   bank" checks existing questions too.
 - **Topics** (names/descriptions) are editable; codes and targets (300 per topic, 75 per setter)
   are fixed. Drafts don't count towards targets or the dashboard.
-- Reviewer identity is a demo operator until sign-in arrives in Phase 5; every action is written to
-  the hash-chained audit log.
+- Every action is written to the hash-chained audit log with the signed-in user (e.g.
+  `controller (Exam Controller)`).
+
+## Sign-in and roles (Phase 4)
+
+| Role | Demo account(s) | Can do |
+|---|---|---|
+| Super Admin | `admin` | Everything; accounts and permission matrix |
+| Exam Controller | `controller` | Whole question bank, review, topics, setter monitor, bank readiness |
+| Question Setter | `setter01` … `setter40` | Only their own questions: draft, edit, submit, resubmit after rejection |
+| Trustee | `trustee1` … `trustee5` | Trustee desk (approval workflow arrives in Phase 6) |
+| Centre Operator | `centre.online`, `centre.offline` | Their own centre (package workflow arrives in Phase 7) |
+| Audit Officer | `auditor` | Audit log and security events, read-only |
+
+- **Passwords are never hard-coded.** On first start the API creates the 50 demo accounts with
+  random passwords and writes them to `backend/keys/demo-accounts.txt` (git-ignored). To use one
+  shared password instead, set `DEMO_PASSWORD` in `backend/.env` before the first start. To issue
+  new passwords later:
+
+  ```powershell
+  cd backend; .\.venv\Scripts\Activate.ps1; python -m sample_data.accounts --reset-passwords
+  ```
+
+- **Sessions:** a random token in an httpOnly, SameSite=Lax cookie; the database stores only its
+  SHA-256. Sessions expire after `SESSION_HOURS` (8) and are revoked on sign-out or password change.
+  Passwords are hashed with scrypt; 5 failed sign-ins in 15 minutes lock the account for a while.
+- **Enforcement is on the API.** Every endpoint checks the role's permissions (`401` signed out,
+  `403` wrong role). Setters get `404` for anyone else's question, can change a question only while
+  it is a draft or rejected, and can never review — nobody can approve a question they wrote.
+  The frontend hides what a role can't use, but security does not depend on it.
+- **Limits (prototype):** no MFA, the lockout counter is in memory, and one browser holds one
+  session at a time (use a private window to sign in as a second role).
 
 ## Live vs demo data
 
@@ -120,5 +152,6 @@ frontend/   Next.js app — app/ (routes), components/kavach (design system), co
 ## Configuration
 
 Copy `backend/.env.example` to `backend/.env` for local settings: `GEMINI_API_KEY` and
-`GEMINI_MODEL` for AI generation (free key from Google AI Studio), Twilio credentials in Phase 5.
+`GEMINI_MODEL` for AI generation (free key from Google AI Studio), sign-in settings
+(`DEMO_PASSWORD`, `SESSION_HOURS`, `SESSION_COOKIE_SECURE`), Twilio credentials in Phase 6.
 `.env` files and private keys are git-ignored and must never be committed.

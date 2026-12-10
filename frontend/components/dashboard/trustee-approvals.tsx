@@ -37,7 +37,7 @@ export function TrusteeApprovals({
         <SourceBadge
           source="demo"
           compact
-          note="Trustee names are live from the database; their decisions are sample data until Phase 5."
+          note="Trustee names are live from the database; their decisions are sample data until Phase 6."
         />
       }
     >

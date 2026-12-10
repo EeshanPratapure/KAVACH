@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { ALL_NAV_ITEMS, type NavItem } from "@/lib/navigation";
+import { navItemsForRole, type NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+
+import { useAuth } from "./auth";
 
 function score(item: NavItem, q: string): number {
   if (!q) return 1;
@@ -23,14 +25,17 @@ export function CommandSearch() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const { user } = useAuth();
+  const role = user?.role.code;
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return ALL_NAV_ITEMS.map((item) => ({ item, s: score(item, q) }))
+    // Only offer pages this role may open.
+    return (role ? navItemsForRole(role) : []).map((item) => ({ item, s: score(item, q) }))
       .filter((r) => r.s > 0)
       .sort((a, b) => b.s - a.s)
       .map((r) => r.item);
-  }, [query]);
+  }, [query, role]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -5,10 +5,10 @@ from sqlalchemy import and_, case, func, select
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Question, Setter, Topic
+from models import Question, Setter, Topic, User
 from schemas.questions import Ref, SetterOut, TopicOut, TopicUpdate
 from services.audit import log_event
-from services.question_bank import ACTOR
+from services.auth import actor_label, require
 from utils import constants as C
 
 router = APIRouter(prefix="/api", tags=["catalog"])
@@ -48,12 +48,14 @@ def _topic_rows(db: Session, topic_id: int | None = None):
 
 
 @router.get("/topics", response_model=list[TopicOut])
-def list_topics(db: Session = Depends(get_db)) -> list[TopicOut]:
+def list_topics(db: Session = Depends(get_db),
+                _user: User = Depends(require("questions.read_all", "questions.read_own", any_of=True))) -> list[TopicOut]:
     return _topic_rows(db)
 
 
 @router.patch("/topics/{topic_id}", response_model=TopicOut)
-def update_topic(topic_id: int, data: TopicUpdate, db: Session = Depends(get_db)) -> TopicOut:
+def update_topic(topic_id: int, data: TopicUpdate, db: Session = Depends(get_db),
+                 user: User = Depends(require("topics.manage"))) -> TopicOut:
     topic = db.get(Topic, topic_id)
     if topic is None:
         raise HTTPException(404, "Topic not found.")
@@ -66,7 +68,7 @@ def update_topic(topic_id: int, data: TopicUpdate, db: Session = Depends(get_db)
         topic.name = name
     if data.description is not None:
         topic.description = data.description.strip()
-    log_event(db, category="system", action="Topic updated", actor=ACTOR, target=topic.code,
+    log_event(db, category="system", action="Topic updated", actor=actor_label(user), target=topic.code,
               details={"before": before, "after": {"name": topic.name, "description": topic.description}},
               commit=False)
     db.commit()
@@ -74,7 +76,7 @@ def update_topic(topic_id: int, data: TopicUpdate, db: Session = Depends(get_db)
 
 
 @router.get("/setters", response_model=list[SetterOut])
-def list_setters(db: Session = Depends(get_db)) -> list[SetterOut]:
+def list_setters(db: Session = Depends(get_db), _user: User = Depends(require("setters.read"))) -> list[SetterOut]:
     topics = {t.id: t for t in db.scalars(select(Topic))}
     rows = db.execute(
         select(

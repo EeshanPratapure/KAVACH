@@ -1,5 +1,6 @@
 """Test setup: every test session uses a fresh temporary SQLite database, never kavach.db,
-and Gemini is unconfigured unless a test patches it."""
+Gemini is unconfigured unless a test patches it, and the demo accounts share a test-only password
+(the generated accounts file goes to a temp folder, not backend/keys)."""
 
 import os
 import sys
@@ -11,14 +12,49 @@ import pytest
 _tmp = Path(tempfile.mkdtemp(prefix="kavach-test-"))
 os.environ["DATABASE_URL"] = f"sqlite:///{(_tmp / 'test.db').as_posix()}"
 os.environ["GEMINI_API_KEY"] = ""
+os.environ["DEMO_PASSWORD"] = TEST_PASSWORD = "test-only-password-1"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+import sample_data.accounts as accounts  # noqa: E402
+
+accounts.ACCOUNTS_FILE = _tmp / "demo-accounts.txt"
+
 from main import app  # noqa: E402
+
+_tokens: dict[str, str] = {}
+
+
+def token_for(username: str) -> str:
+    """Sign in through the real endpoint (separate client, so no cookies leak between roles)."""
+    if username not in _tokens:
+        r = TestClient(app).post("/api/auth/login", json={"username": username, "password": TEST_PASSWORD})
+        assert r.status_code == 200, r.text
+        _tokens[username] = r.cookies["kavach_session"]
+    return _tokens[username]
 
 
 @pytest.fixture(scope="session")
-def client():
-    with TestClient(app) as c:  # runs the lifespan, which seeds the sample data
+def app_client():
+    with TestClient(app) as c:  # runs the lifespan, which seeds sample data and demo accounts
         yield c
+
+
+@pytest.fixture(scope="session")
+def client(app_client):
+    """Signed in as the Exam Controller (session cookie)."""
+    app_client.cookies.set("kavach_session", token_for("controller"))
+    return app_client
+
+
+@pytest.fixture(scope="session")
+def auth(app_client):
+    """auth("setter01") -> headers that act as that user for one request."""
+    return lambda username: {"Authorization": f"Bearer {token_for(username)}"}
+
+
+@pytest.fixture
+def anon(app_client):
+    """A client with no session at all."""
+    return TestClient(app)

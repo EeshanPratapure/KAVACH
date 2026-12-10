@@ -30,3 +30,6 @@ export default function SettingsPage() {
     </div>
   );
 }
+
+// Pages wait for the sign-in check in AuthGate, so navigation into them can't be instant.
+export const instant = false;

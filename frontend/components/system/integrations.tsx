@@ -44,14 +44,14 @@ export function Integrations() {
       name: "Twilio WhatsApp Sandbox",
       icon: MessageCircle,
       detail: "Notifies trustees of pending approvals. Falls back to a labelled simulation without credentials.",
-      status: "Not configured · Phase 5",
+      status: "Not configured · Phase 6",
       tone: "neutral",
     },
     {
       name: "Ed25519 signing keys",
       icon: KeyRound,
       detail: "Sign centre authorisation tokens for the Offline Vault. Generated locally, never committed.",
-      status: "Not generated · Phase 6",
+      status: "Not generated · Phase 7",
       tone: "neutral",
     },
   ];

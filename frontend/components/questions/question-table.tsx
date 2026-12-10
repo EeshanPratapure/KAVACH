@@ -76,7 +76,7 @@ interface QuestionTableProps {
 }
 
 export function QuestionTable({ preset = {}, actions = ["submit", "approve", "reject"], emptyTitle, emptyDescription, toolbar }: QuestionTableProps) {
-  const { topics, setters, version, changed } = useVault();
+  const { topics, setters, version, changed, ownOnly } = useVault();
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [topic, setTopic] = useState(ALL);
@@ -211,8 +211,10 @@ export function QuestionTable({ preset = {}, actions = ["submit", "approve", "re
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
           <SimpleSelect ariaLabel="Filter by topic" value={topic} onChange={resetPage(setTopic)}
             options={[{ value: ALL, label: "All topics" }, ...topicOptions(topics)]} />
-          <SimpleSelect ariaLabel="Filter by setter" value={setter} onChange={resetPage(setSetter)}
-            options={[{ value: ALL, label: "All setters" }, ...setterOptions(setters)]} />
+          {!ownOnly && (
+            <SimpleSelect ariaLabel="Filter by setter" value={setter} onChange={resetPage(setSetter)}
+              options={[{ value: ALL, label: "All setters" }, ...setterOptions(setters)]} />
+          )}
           {!preset.status && (
             <SimpleSelect ariaLabel="Filter by status" value={status} onChange={resetPage(setStatus)} options={STATUS_OPTIONS} />
           )}
@@ -248,7 +250,7 @@ export function QuestionTable({ preset = {}, actions = ["submit", "approve", "re
               placeholder="Reason for rejecting (required)" aria-label="Reason for rejecting" className="sm:max-w-xs" />
           )}
           <div className="flex flex-wrap gap-2 sm:ml-auto">
-            {actions.map((a) => {
+            {(ownOnly ? actions.filter((a) => a === "submit") : actions).map((a) => {
               const { label, icon: Icon } = bulkLabels[a];
               return (
                 <Button key={a} size="sm" variant={a === "approve" ? "default" : "outline"} disabled={!!busy} onClick={() => void bulk(a)}>
@@ -275,7 +277,7 @@ export function QuestionTable({ preset = {}, actions = ["submit", "approve", "re
                 <SortHead {...sortProps} k="code" className="w-28">Code</SortHead>
                 <TableHead className="min-w-[320px] text-xs">Question</TableHead>
                 <SortHead {...sortProps} k="topic">Topic</SortHead>
-                <SortHead {...sortProps} k="setter">Setter</SortHead>
+                {!ownOnly && <SortHead {...sortProps} k="setter">Setter</SortHead>}
                 <SortHead {...sortProps} k="difficulty">Difficulty</SortHead>
                 <TableHead className="text-xs">Source</TableHead>
                 <SortHead {...sortProps} k="status">Status</SortHead>
@@ -286,7 +288,7 @@ export function QuestionTable({ preset = {}, actions = ["submit", "approve", "re
               {!data
                 ? Array.from({ length: 8 }, (_, i) => (
                     <TableRow key={i}>
-                      <TableCell colSpan={9}><Skeleton className="h-5 w-full bg-white/[0.04]" /></TableCell>
+                      <TableCell colSpan={ownOnly ? 8 : 9}><Skeleton className="h-5 w-full bg-white/[0.04]" /></TableCell>
                     </TableRow>
                   ))
                 : items.map((q) => (
@@ -301,6 +303,9 @@ export function QuestionTable({ preset = {}, actions = ["submit", "approve", "re
                           onClick={(e) => { e.stopPropagation(); setOpen(q); }}>
                           {q.text}
                         </button>
+                        {ownOnly && q.status === "rejected" && q.review_note && (
+                          <p className="mt-1 line-clamp-1 text-[11px] text-danger">Reviewer: {q.review_note}</p>
+                        )}
                         {(q.subtopic || q.duplicate.status !== "none") && (
                           <div className="mt-1 flex flex-wrap items-center gap-2">
                             {q.subtopic && <span className="text-[11px] text-subtle">{q.subtopic}</span>}
@@ -309,7 +314,7 @@ export function QuestionTable({ preset = {}, actions = ["submit", "approve", "re
                         )}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground" title={q.topic.name}>{q.topic.code}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground" title={q.setter.name}>{q.setter.code}</TableCell>
+                      {!ownOnly && <TableCell className="text-xs text-muted-foreground" title={q.setter.name}>{q.setter.code}</TableCell>}
                       <TableCell><DifficultyLabel difficulty={q.difficulty} /></TableCell>
                       <TableCell><SourceLabel source={q.source} /></TableCell>
                       <TableCell><QuestionStatusBadge status={q.status} /></TableCell>

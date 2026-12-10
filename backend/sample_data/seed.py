@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from database import Base, SessionLocal, engine, init_db
 from models import Centre, Question, Setter, Topic, Trustee
+from sample_data.accounts import seed_accounts
 from sample_data.question_templates import TOPICS
 from services.audit import log_event
 from utils import constants as C
@@ -202,17 +203,21 @@ def seed(reset: bool = False) -> bool:
     init_db()
     rng = random.Random(RNG_SEED)
     with SessionLocal() as db:
-        if db.scalar(select(func.count(Centre.id))):
-            return False
-        topics = [Topic(code=code, name=name, description=desc) for code, name, desc, _ in TOPICS]
-        db.add_all(topics)
-        db.flush()
-        seed_centres(db, rng)
-        setters = seed_people(db, rng, topics)
-        counts = seed_questions(db, rng, topics, setters)
-        seed_audit(db, counts)
+        wrote = False
+        if not db.scalar(select(func.count(Centre.id))):
+            topics = [Topic(code=code, name=name, description=desc) for code, name, desc, _ in TOPICS]
+            db.add_all(topics)
+            db.flush()
+            seed_centres(db, rng)
+            setters = seed_people(db, rng, topics)
+            counts = seed_questions(db, rng, topics, setters)
+            seed_audit(db, counts)
+            wrote = True
+        # Roles are synced on every start; demo accounts are created once (Phase 4).
+        if seed_accounts(db):
+            wrote = True
         db.commit()
-    return True
+    return wrote
 
 
 if __name__ == "__main__":

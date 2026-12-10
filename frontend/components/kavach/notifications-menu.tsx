@@ -42,7 +42,7 @@ export function NotificationsMenu() {
         <DropdownMenuGroup>
           <DropdownMenuLabel className="flex items-center justify-between px-3 py-2.5">
             <span className="text-sm font-medium text-foreground">Notifications</span>
-            <SourceBadge source="demo" compact note="Sample notifications until the Notifications module is built in Phase 5." />
+            <SourceBadge source="demo" compact note="Sample notifications until the Notifications module is built in Phase 6." />
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator className="my-0" />

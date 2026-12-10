@@ -7,9 +7,11 @@ import { usePathname } from "next/navigation";
 
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { NAV_SECTIONS, SETTINGS_ITEM, type NavItem } from "@/lib/navigation";
+import { navForRole, SETTINGS_ITEM, type NavItem } from "@/lib/navigation";
+import { canAccess, ROLE_META } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
+import { useAuth } from "./auth";
 import { BackendStatusDot } from "./backend-status";
 import { KavachMark, KavachWordmark } from "./logo";
 import { useSidebar } from "./providers";
@@ -17,8 +19,11 @@ import { useSidebar } from "./providers";
 const EXPANDED_WIDTH = 248;
 const COLLAPSED_WIDTH = 68;
 
-function isActive(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
+function isActive(pathname: string, href: string, siblings: string[] = []) {
+  if (href === "/") return pathname === "/";
+  if (!(pathname === href || pathname.startsWith(href + "/"))) return false;
+  // A more specific sibling (e.g. /setter/questions) wins over its parent (/setter).
+  return !siblings.some((s) => s !== href && s.startsWith(href + "/") && (pathname === s || pathname.startsWith(s + "/")));
 }
 
 function NavLink({
@@ -104,9 +109,20 @@ function SidebarBody({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
+  const { user } = useAuth();
+  if (!user) return null;
+  const role = user.role.code;
+  const sections = navForRole(role);
+  const hrefs = sections.flatMap((s) => s.items.map((i) => i.href));
   return (
     <nav className="flex flex-1 flex-col gap-6 overflow-x-hidden overflow-y-auto px-3 py-4" aria-label="Modules">
-      {NAV_SECTIONS.map((section) => (
+      {!collapsed && (
+        <div className="-mb-2 flex items-center gap-2 px-2.5 text-[11px] text-subtle">
+          <span className="size-1.5 rounded-full bg-primary" aria-hidden />
+          Signed in as <span className="font-medium text-muted-foreground">{ROLE_META[role].label}</span>
+        </div>
+      )}
+      {sections.map((section) => (
         <div key={section.label} className="flex flex-col gap-0.5">
           <div className="mb-1.5 h-4 px-2.5">
             {collapsed ? (
@@ -119,7 +135,7 @@ function SidebarBody({
             <NavLink
               key={item.href}
               item={item}
-              active={isActive(pathname, item.href)}
+              active={isActive(pathname, item.href, hrefs)}
               collapsed={collapsed}
               layoutGroup={layoutGroup}
               onNavigate={onNavigate}
@@ -127,7 +143,7 @@ function SidebarBody({
           ))}
         </div>
       ))}
-      <div className="mt-auto flex flex-col gap-0.5">
+      {canAccess(role, SETTINGS_ITEM.href) && <div className="mt-auto flex flex-col gap-0.5">
         <NavLink
           item={SETTINGS_ITEM}
           active={isActive(pathname, SETTINGS_ITEM.href)}
@@ -135,7 +151,7 @@ function SidebarBody({
           layoutGroup={layoutGroup}
           onNavigate={onNavigate}
         />
-      </div>
+      </div>}
     </nav>
   );
 }
@@ -143,6 +159,7 @@ function SidebarBody({
 /** Desktop sidebar: collapsible, animated width. Hidden below the md breakpoint. */
 export function AppSidebar() {
   const { collapsed, toggleCollapsed } = useSidebar();
+  const { user } = useAuth();
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
 
   return (
@@ -153,7 +170,7 @@ export function AppSidebar() {
       className="sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex"
     >
       <div className={cn("flex h-14 items-center gap-3 border-b border-sidebar-border px-[18px]", collapsed && "px-0 justify-center")}>
-        <Link href="/" className="flex min-w-0 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Link href={user?.home ?? "/"} aria-label="KAVACH — my workspace" className="flex min-w-0 items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <KavachMark />
           {!collapsed && <KavachWordmark />}
         </Link>

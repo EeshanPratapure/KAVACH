@@ -25,6 +25,14 @@ class Settings(BaseSettings):
     upload_max_mb: int = 10
     upload_max_pdf_pages: int = 10
 
+    # Sign-in (Phase 4).
+    session_hours: int = 8
+    # Cookie "Secure" flag. Keep False for http://localhost; set True behind HTTPS.
+    session_cookie_secure: bool = False
+    # Optional: one password for every demo account (min. 10 characters). If empty, a random
+    # password is generated per account and written to backend/keys/demo-accounts.txt (git-ignored).
+    demo_password: str = ""
+
     # Twilio WhatsApp Sandbox (Phase 5). Leave empty to use simulation mode.
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""

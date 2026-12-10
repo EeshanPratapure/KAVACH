@@ -11,8 +11,6 @@ from models import PaperQuestion, Question, Setter, Topic
 from schemas.questions import DuplicateInfo, QuestionCreate, QuestionOut, QuestionUpdate, Ref
 from services.duplicates import apply_duplicate_flag, content_hash, find_duplicate
 
-ACTOR = "exam-controller (demo operator)"  # real sign-in arrives in Phase 5
-
 # action -> statuses it may start from, and the status it produces
 TRANSITIONS: dict[str, tuple[set[str], str]] = {
     "submit": ({"draft", "rejected"}, "pending"),
@@ -26,7 +24,7 @@ def now() -> datetime:
 
 
 def eligible_for_paper(stmt=None):
-    """The ONLY query the paper generator (Phase 4) may use: approved, not flagged as duplicate."""
+    """The ONLY query the paper generator (Phase 5) may use: approved, not flagged as duplicate."""
     stmt = stmt if stmt is not None else select(Question)
     return stmt.where(Question.status == "approved", Question.duplicate_status != "suspected")
 

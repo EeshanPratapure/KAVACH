@@ -1,15 +1,25 @@
 import {
   BellRing,
+  Building2,
+  ClipboardCheck,
+  FileQuestion,
   FileStack,
   Fingerprint,
+  Gavel,
   HardDriveDownload,
   LayoutDashboard,
+  ListChecks,
+  ScanEye,
   ScrollText,
   Settings,
   ShieldCheck,
+  UserCog,
   Vault,
   type LucideIcon,
 } from "lucide-react";
+
+import { canAccess } from "./roles";
+import type { RoleCode } from "./types";
 
 export type ModuleStatus = "live" | "planned";
 
@@ -77,7 +87,7 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: FileStack,
         description: "Assemble rule-compliant 90-question papers and export them as PDF.",
         module: 3,
-        phase: 4,
+        phase: 5,
         status: "planned",
         capabilities: [
           "Exactly 90 questions — 9 from each of 10 topics",
@@ -93,7 +103,7 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: ShieldCheck,
         description: "Release papers only after three distinct trustees approve the exact hash.",
         module: 4,
-        phase: 5,
+        phase: 6,
         status: "planned",
         capabilities: [
           "Individual authenticated approval for each of 5 trustees",
@@ -114,7 +124,7 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: HardDriveDownload,
         description: "Encrypted, centre-bound paper packages that open offline at exam time.",
         module: 6,
-        phase: 6,
+        phase: 7,
         status: "planned",
         capabilities: [
           "AES-256-GCM encrypted paper packages",
@@ -130,7 +140,7 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: Fingerprint,
         description: "Centre-specific variants and similarity analysis to trace suspected leaks.",
         module: 7,
-        phase: 7,
+        phase: 8,
         status: "planned",
         capabilities: [
           "Equivalent paper variants per centre",
@@ -146,7 +156,7 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: ScrollText,
         description: "Tamper-evident, hash-chained record of every sensitive action.",
         module: 8,
-        phase: 8,
+        phase: 9,
         status: "planned",
         capabilities: [
           "Paper creation, approvals and distribution events",
@@ -167,7 +177,7 @@ export const NOTIFICATIONS_ITEM: NavItem = {
   icon: BellRing,
   description: "WhatsApp alerts that send trustees to the portal — never approve by message.",
   module: 5,
-  phase: 5,
+  phase: 6,
   status: "planned",
   capabilities: [
     "Twilio WhatsApp Sandbox notifications",
@@ -188,14 +198,55 @@ export const SETTINGS_ITEM: NavItem = {
   keywords: ["system", "status", "health", "rules", "api", "integrations"],
 };
 
-export const ALL_NAV_ITEMS: NavItem[] = [...NAV_SECTIONS.flatMap((s) => s.items), NOTIFICATIONS_ITEM, SETTINGS_ITEM];
+/** Role workspaces (Phase 4): each role's own dashboard, shown first in its sidebar. */
+const ws = (item: Omit<NavItem, "phase" | "status" | "capabilities">): NavItem => ({
+  ...item,
+  phase: 4,
+  status: "live",
+  capabilities: [],
+});
+
+export const WORKSPACE_ITEMS: NavItem[] = [
+  ws({ title: "Administration", href: "/admin", icon: UserCog, description: "Accounts, roles and the permission matrix.", keywords: ["users", "roles", "permissions", "accounts", "admin"] }),
+  ws({ title: "Controller Desk", href: "/controller", icon: ClipboardCheck, description: "Monitor all 40 setters, review submissions and track question-bank readiness.", keywords: ["controller", "setters", "readiness", "review"] }),
+  ws({ title: "My Dashboard", href: "/setter", icon: FileQuestion, description: "Your questions, review outcomes and progress toward 75.", keywords: ["setter", "my", "progress"] }),
+  ws({ title: "My Questions", href: "/setter/questions", icon: ListChecks, description: "Write, edit, submit and resubmit your questions.", keywords: ["draft", "submit", "my questions"] }),
+  ws({ title: "Trustee Desk", href: "/trustee", icon: Gavel, description: "Paper approvals assigned to you and the 3-of-5 release rule.", keywords: ["trustee", "approve"] }),
+  ws({ title: "Centre Desk", href: "/centre", icon: Building2, description: "Your examination centre, its mode and paper-package status.", keywords: ["centre", "operator", "package"] }),
+  ws({ title: "Audit Overview", href: "/auditor", icon: ScanEye, description: "Audit-chain integrity, security events and recent activity.", keywords: ["audit", "chain", "security", "logins"] }),
+];
+
+export const ALL_NAV_ITEMS: NavItem[] = [
+  ...WORKSPACE_ITEMS,
+  ...NAV_SECTIONS.flatMap((s) => s.items),
+  NOTIFICATIONS_ITEM,
+  SETTINGS_ITEM,
+];
 
 const matches = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
 
+/** The sidebar for one role: its workspace first, then the modules it may open. */
+export function navForRole(role: RoleCode): NavSection[] {
+  const allowed = (i: NavItem) => canAccess(role, i.href);
+  const sections: NavSection[] = [{ label: "Workspace", items: WORKSPACE_ITEMS.filter(allowed) }];
+  for (const section of NAV_SECTIONS) {
+    const items = section.items.filter(allowed);
+    if (items.length) sections.push({ label: section.label, items });
+  }
+  return sections;
+}
+
+export function navItemsForRole(role: RoleCode): NavItem[] {
+  return ALL_NAV_ITEMS.filter((i) => canAccess(role, i.href));
+}
+
 export function findNavItem(pathname: string): { item?: NavItem; section?: string } {
   if (matches(pathname, SETTINGS_ITEM.href)) return { item: SETTINGS_ITEM, section: "Platform" };
   if (matches(pathname, NOTIFICATIONS_ITEM.href)) return { item: NOTIFICATIONS_ITEM, section: "Exam lifecycle" };
+  // Longest match first, so /setter/questions beats /setter.
+  const ws = WORKSPACE_ITEMS.filter((i) => matches(pathname, i.href)).sort((a, b) => b.href.length - a.href.length)[0];
+  if (ws) return { item: ws, section: "Workspace" };
   for (const section of NAV_SECTIONS) {
     const item = section.items.find((i) => matches(pathname, i.href));
     if (item) return { item, section: section.label };

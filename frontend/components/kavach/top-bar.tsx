@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpenText, ChevronRight, Menu, Settings } from "lucide-react";
+import { BookOpenText, ChevronRight, KeyRound, LogOut, Menu, Settings } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -14,8 +14,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { findNavItem, SETTINGS_ITEM } from "@/lib/navigation";
+import { canAccess, ROLE_META } from "@/lib/roles";
 import { API_BASE_URL } from "@/services/api";
 
+import { useAuth } from "./auth";
 import { BackendStatusBadge } from "./backend-status";
 import { CommandSearch } from "./command-search";
 import { NotificationsMenu } from "./notifications-menu";
@@ -26,6 +28,23 @@ export function TopBar() {
   const router = useRouter();
   const { setMobileOpen } = useSidebar();
   const { item, section } = findNavItem(pathname);
+  const { user, signOut } = useAuth();
+  if (!user) return null;
+  const role = user.role.code;
+  const RoleIcon = ROLE_META[role].icon;
+  const initials = user.full_name
+    .replace(/[^A-Za-z ]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("") || "KV";
+  const linked = user.setter ?? user.trustee ?? user.centre;
+
+  async function onSignOut() {
+    await signOut().catch(() => undefined);
+    router.replace("/login");
+  }
 
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background/75 px-4 backdrop-blur-xl md:px-6">
@@ -57,7 +76,7 @@ export function TopBar() {
       <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
         <CommandSearch />
         <BackendStatusBadge className="hidden xl:inline-flex" />
-        <NotificationsMenu />
+        {canAccess(role, "/notifications") && <NotificationsMenu />}
 
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -65,24 +84,43 @@ export function TopBar() {
             aria-label="Account menu"
           >
             <Avatar className="size-8 ring-1 ring-border">
-              <AvatarFallback className="bg-surface-raised text-[11px] font-medium text-muted-foreground">EC</AvatarFallback>
+              <AvatarFallback className="bg-surface-raised text-[11px] font-medium text-muted-foreground">{initials}</AvatarFallback>
             </Avatar>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={8} className="w-64">
+          <DropdownMenuContent align="end" sideOffset={8} className="w-72">
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="flex flex-col gap-0.5 py-2">
-                <span className="text-sm font-medium text-foreground">Exam Controller</span>
-                <span className="text-xs font-normal text-subtle">Demo operator · sign-in arrives in Phase 5</span>
+              <DropdownMenuLabel className="flex flex-col gap-1 py-2">
+                <span className="truncate text-sm font-medium text-foreground">{user.full_name}</span>
+                <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
+                  <RoleIcon className="size-3.5 text-primary" /> {user.role.name}
+                  <span className="text-subtle">· @{user.username}</span>
+                </span>
+                {linked && (
+                  <span className="truncate font-mono text-[11px] font-normal text-subtle">
+                    {linked.code} · {linked.name}
+                  </span>
+                )}
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => router.push(SETTINGS_ITEM.href)}>
-              <Settings />
-              Settings &amp; system status
+            <DropdownMenuItem onClick={() => router.push("/account")}>
+              <KeyRound />
+              Account &amp; password
             </DropdownMenuItem>
+            {canAccess(role, SETTINGS_ITEM.href) && (
+              <DropdownMenuItem onClick={() => router.push(SETTINGS_ITEM.href)}>
+                <Settings />
+                Settings &amp; system status
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem render={<a href={`${API_BASE_URL}/docs`} target="_blank" rel="noreferrer" />}>
               <BookOpenText />
               API documentation
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => void onSignOut()}>
+              <LogOut />
+              Sign out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

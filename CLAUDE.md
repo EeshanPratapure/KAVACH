@@ -26,6 +26,9 @@ supports offline centres and helps investigate suspected leaks. Built solo by a 
 6. Offline Examination Vault — AES-256-GCM packages, Ed25519-signed tokens, centre binding, PWA + IndexedDB, local audit
 7. Paper DNA & Leak Detection — centre-specific equivalent variants, OCR of leaked copy, similarity ranking, forensic report
 8. Audit Logs — creation, approvals, distribution, offline opening, hash checks, investigations
+9. Role-based access — six roles (Super Admin, Exam Controller, Question Setter, Trustee, Centre Operator, Audit Officer), sign-in, per-role portals
+
+Build order: Phase 4 = roles (done), 5 = Paper Generator, 6 = Trustee approval + WhatsApp, 7 = Offline vault, 8 = Paper DNA, 9 = integration.
 
 ## Stack
 
@@ -67,6 +70,9 @@ KAVACH/
 - Question Vault (Phase 3): only `services/question_bank.eligible_for_paper()` may feed the paper generator. Backend tests live in `backend/tests` (`python -m pytest -q`, temp DB). PaddleOCR on Windows needs `enable_mkldnn=False`. `init_db()` adds new nullable/defaulted columns automatically (forward-only), so small model additions no longer need a DB reset.
 - Base UI `Select` needs the `items` prop to show labels — use `components/questions/simple-select.tsx`. Don't call `python` in Bash on this machine (Store alias hangs); use `backend/.venv/Scripts/python.exe`.
 - Shared UI lives in `components/kavach/`: `PageHeader`, `SectionCard`, `StatCard`, `StatusBadge`, `HashDisplay`, `EmptyState`, `ApiErrorState`, `ModulePlaceholder`, `FadeIn`/`Stagger`/`AnimatedNumber`. When a module is built, set its `status` to `"live"` in `lib/navigation.ts`.
+- Roles (Phase 4): permissions are defined in `backend/utils/roles.py` and synced to the DB on every start. Protect every new endpoint with `user: User = Depends(require("perm.code"))` from `services/auth.py`, and log actions with `actor_label(user)`. Setters only ever see their own questions (404 for others); nobody reviews a question they wrote. The frontend mirror is `frontend/lib/roles.ts` (`ROUTE_ACCESS`, longest prefix wins, unknown paths denied) — keep it in step with `roles.py`, and add new pages to `lib/navigation.ts`. Backend enforcement is the real control; the UI only hides things.
+- Auth routes: `/api/auth/*` (login/logout/me/change-password); role dashboards in `routes/portals.py`. Demo account passwords live in git-ignored `backend/keys/demo-accounts.txt`. Open the app on `localhost:3000`, not `127.0.0.1` (SameSite cookie). Tests: the `client` fixture is signed in as `controller`; use `auth("setter01")` for Bearer headers and `anon` for signed-out requests.
+- Every page except `/login` waits for the client-side AuthGate, so gated pages export `instant = false` (otherwise Next 16 logs dev-only "instant navigation" errors). Add it to new pages too.
 
 ## Design system (highest priority)
 

@@ -353,3 +353,157 @@ export interface SetterInfo {
   draft: number;
   by_source: Record<string, number>;
 }
+
+/* ---------------- Phase 4: sign-in and role dashboards ---------------- */
+
+export type RoleCode =
+  | "SUPER_ADMIN"
+  | "EXAM_CONTROLLER"
+  | "QUESTION_SETTER"
+  | "TRUSTEE"
+  | "CENTRE_OPERATOR"
+  | "AUDIT_OFFICER";
+
+export interface LinkedRecord {
+  id: number;
+  code: string;
+  name: string;
+  detail: string;
+}
+
+export interface CurrentUser {
+  id: number;
+  username: string;
+  full_name: string;
+  email: string;
+  role: { code: RoleCode; name: string; description: string };
+  permissions: string[];
+  home: string;
+  setter: LinkedRecord | null;
+  trustee: LinkedRecord | null;
+  centre: LinkedRecord | null;
+  last_login_at: string | null;
+}
+
+export interface SessionInfo {
+  user: CurrentUser;
+  expires_at: string;
+}
+
+export interface CountByKey {
+  key: string;
+  label: string;
+  count: number;
+}
+
+export interface SetterOverview {
+  setter: LinkedRecord;
+  quota: number;
+  total: number;
+  draft: number;
+  pending: number;
+  approved: number;
+  rejected: number;
+  duplicates: number;
+  by_topic: CountByKey[];
+  by_difficulty: CountByKey[];
+  rejections: { id: number; code: string; text: string; note: string; reviewed_at: string | null }[];
+}
+
+export interface TopicReadiness {
+  id: number;
+  code: string;
+  name: string;
+  easy: number;
+  medium: number;
+  hard: number;
+  eligible: number;
+  setters: number;
+  ready: boolean;
+  issues: string[];
+}
+
+export interface Readiness {
+  ready: boolean;
+  eligible: number;
+  pending_review: number;
+  duplicates: number;
+  setter_capacity: number;
+  paper_size: number;
+  per_topic: number;
+  per_difficulty: number;
+  max_per_setter: number;
+  topics: TopicReadiness[];
+  issues: string[];
+}
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  full_name: string;
+  role: RoleCode;
+  role_name: string;
+  linked: string;
+  is_active: boolean;
+  last_login_at: string | null;
+  active_sessions: number;
+}
+
+export interface AccessOverview {
+  users: AdminUser[];
+  roles: { code: RoleCode; name: string; description: string; users: number; permissions: string[] }[];
+  permissions: { code: string; description: string }[];
+  failed_logins_24h: number;
+}
+
+export interface AuditEvent {
+  id: number;
+  timestamp: string;
+  category: string;
+  action: string;
+  actor: string;
+  target: string;
+  severity: string;
+  entry_hash: string;
+}
+
+export interface AuditOverview {
+  chain_intact: boolean;
+  checked: number;
+  broken_at_id: number | null;
+  total: number;
+  by_category: Record<string, number>;
+  last_24h: number;
+  warnings_24h: number;
+  failed_logins_24h: number;
+  recent: AuditEvent[];
+  security: AuditEvent[];
+}
+
+export interface TrusteeSummary {
+  code: string;
+  name: string;
+  designation: string;
+  has_account: boolean;
+  last_login_at: string | null;
+}
+
+export interface TrusteeOverview {
+  me: TrusteeSummary;
+  trustees: TrusteeSummary[];
+  required_approvals: number;
+  papers_awaiting: number;
+}
+
+export interface CentreOverview {
+  code: string;
+  name: string;
+  city: string;
+  state: string;
+  region: string;
+  mode: "online" | "offline";
+  capacity: number;
+  status: string;
+  device_bound: boolean;
+  operators: number;
+}

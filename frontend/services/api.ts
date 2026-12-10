@@ -1,5 +1,8 @@
 import type {
+  AccessOverview,
   AiStatus,
+  AuditOverview,
+  CentreOverview,
   DashboardSummary,
   GenerateInput,
   GenerateResult,
@@ -13,10 +16,14 @@ import type {
   QuestionPage,
   QuestionQuery,
   QuestionStats,
+  Readiness,
   ReviewAction,
   ReviewResult,
+  SessionInfo,
   SetterInfo,
+  SetterOverview,
   TopicInfo,
+  TrusteeOverview,
 } from "@/lib/types";
 
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
@@ -31,7 +38,11 @@ export class ApiError extends Error {
   }
 }
 
-/** Fetch JSON from the KAVACH backend with a timeout and readable errors. */
+/** Fired when the API answers 401 (session missing or expired) so the app can return to sign-in. */
+export const UNAUTHORIZED_EVENT = "kavach:unauthorized";
+
+/** Fetch JSON from the KAVACH backend with a timeout and readable errors.
+ *  The session lives in an httpOnly cookie, so every request is sent with credentials. */
 export async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -39,6 +50,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutM
     const res = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
       signal: init.signal ?? controller.signal,
+      credentials: "include",
       headers: { Accept: "application/json", ...init.headers },
     });
     if (!res.ok) {
@@ -52,6 +64,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutM
         }
       } catch {
         /* response had no JSON body */
+      }
+      if (res.status === 401 && !path.startsWith("/api/auth/") && typeof window !== "undefined") {
+        window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
       }
       throw new ApiError(detail || `Request failed (${res.status})`, res.status);
     }
@@ -91,6 +106,21 @@ function toQuery(params: object): string {
 }
 
 export const api = {
+  // Sign-in (Phase 4)
+  me: () => apiFetch<SessionInfo>("/api/auth/me"),
+  login: (username: string, password: string) => send<SessionInfo>("/api/auth/login", "POST", { username, password }),
+  logout: () => send<void>("/api/auth/logout", "POST"),
+  changePassword: (current_password: string, new_password: string) =>
+    send<void>("/api/auth/change-password", "POST", { current_password, new_password }),
+
+  // Role dashboards (Phase 4)
+  setterOverview: () => apiFetch<SetterOverview>("/api/setter/overview"),
+  readiness: () => apiFetch<Readiness>("/api/controller/readiness"),
+  accessOverview: () => apiFetch<AccessOverview>("/api/admin/access"),
+  auditOverview: () => apiFetch<AuditOverview>("/api/audit/overview"),
+  trusteeOverview: () => apiFetch<TrusteeOverview>("/api/trustee/overview"),
+  centreOverview: () => apiFetch<CentreOverview>("/api/centre/overview"),
+
   health: () => apiFetch<HealthResponse>("/api/health"),
   overview: () => apiFetch<OverviewResponse>("/api/system/overview"),
   dashboard: () => apiFetch<DashboardSummary>("/api/dashboard/summary"),

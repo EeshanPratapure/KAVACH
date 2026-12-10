@@ -8,6 +8,8 @@ import { useApi } from "@/hooks/use-api";
 import type { HealthResponse } from "@/lib/types";
 import { api } from "@/services/api";
 
+import { AuthProvider } from "./auth";
+
 /* ---------------- Sidebar state ---------------- */
 
 interface SidebarState {
@@ -114,7 +116,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <MotionConfig reducedMotion="user" transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
       <TooltipProvider delay={250}>
         <HealthProvider>
-          <SidebarProvider>{children}</SidebarProvider>
+          <AuthProvider>
+            <SidebarProvider>{children}</SidebarProvider>
+          </AuthProvider>
         </HealthProvider>
       </TooltipProvider>
     </MotionConfig>

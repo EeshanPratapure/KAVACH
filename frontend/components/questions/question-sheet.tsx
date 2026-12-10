@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/components/kavach/auth";
 import { formatDate, formatTime } from "@/lib/format";
+import { hasPermission } from "@/lib/roles";
 import type { Question, ReviewAction } from "@/lib/types";
 import { api } from "@/services/api";
 
@@ -38,9 +40,16 @@ function when(iso: string | null) {
 }
 
 function SheetBody({ initial, close }: { initial: Question | null; close: () => void }) {
-  const { topics, setters, changed } = useVault();
+  const { topics, setters, changed, ownOnly } = useVault();
+  const { user } = useAuth();
+  // Reviewing is a separate permission; the server also refuses it for a question you wrote.
+  const canReview = hasPermission(user, "questions.review");
   const [current, setCurrent] = useState<Question | null>(initial);
-  const [form, setForm] = useState(() => (initial ? formFromQuestion(initial) : emptyForm()));
+  const [form, setForm] = useState(() =>
+    initial
+      ? formFromQuestion(initial)
+      : { ...emptyForm(), setter_id: ownOnly && setters[0] ? String(setters[0].id) : "" },
+  );
   const [errors, setErrors] = useState<FormErrors>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "success" | "error" | "warning"; title: string; body?: string } | null>(null);
@@ -131,6 +140,10 @@ function SheetBody({ initial, close }: { initial: Question | null; close: () => 
 
   const status = current?.status;
   const suspected = current?.duplicate.status === "suspected";
+  // Setters may change only their drafts and rejected questions.
+  const setterEditable = !current || status === "draft" || status === "rejected";
+  const locked = ownOnly && !setterEditable;
+  const canDelete = !!current && (ownOnly ? setterEditable : status !== "approved");
 
   return (
     <>
@@ -171,20 +184,34 @@ function SheetBody({ initial, close }: { initial: Question | null; close: () => 
             </dl>
           )}
 
-          {suspected && current && (
-            <Notice tone="warning" title={current.duplicate.kind === "exact" ? "Exact duplicate" : `Similar question (${current.duplicate.score}% match)`}>
-              Matches {current.duplicate.of_code ?? "a question that was deleted"}. Compare them, then either clear the flag
-              (they are different questions) or reject this one. Nothing is deleted automatically.
+          {ownOnly && status === "rejected" && (
+            <Notice tone="error" title="Returned by the Exam Controller">
+              {current?.review_note ? <>&ldquo;{current.review_note}&rdquo; </> : null}
+              Edit the question to fix it, then submit it again.
             </Notice>
           )}
-          {status === "approved" && (
+          {ownOnly && status === "pending" && (
+            <Notice tone="warning" title="Waiting for review">You can&apos;t edit it while the Exam Controller reviews it.</Notice>
+          )}
+          {ownOnly && status === "approved" && (
+            <Notice tone="success" title="Approved">Approved questions are locked and may be used in a paper.</Notice>
+          )}
+          {suspected && current && (
+            <Notice tone="warning" title={current.duplicate.kind === "exact" ? "Exact duplicate" : `Similar question (${current.duplicate.score}% match)`}>
+              {ownOnly
+                ? "It looks like a question already in the bank. The Exam Controller will compare them before it can be approved."
+                : <>Matches {current.duplicate.of_code ?? "a question that was deleted"}. Compare them, then either clear the flag
+                  (they are different questions) or reject this one. Nothing is deleted automatically.</>}
+            </Notice>
+          )}
+          {!ownOnly && status === "approved" && (
             <Notice tone="warning" title="This question is approved">Saving changes sends it back to the review queue.</Notice>
           )}
 
           <QuestionForm idPrefix={current ? `q${current.id}` : "new"} value={form} onChange={setForm} errors={errors}
-            topics={topics} setters={setters} disabled={!!busy} />
+            topics={topics} setters={setters} disabled={!!busy || locked} />
 
-          {current && (status === "pending" || status === "draft" || status === "approved" || suspected) && (
+          {canReview && current && (status === "pending" || status === "draft" || status === "approved" || suspected) && (
             <div className="flex flex-col gap-2">
               <Label htmlFor="review-note">Review note <span className="font-normal text-subtle">(required to reject)</span></Label>
               <Textarea id="review-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500}
@@ -192,7 +219,7 @@ function SheetBody({ initial, close }: { initial: Question | null; close: () => 
             </div>
           )}
 
-          {current && status !== "approved" && (
+          {current && canDelete && (
             <div className="rounded-lg p-3 ring-1 ring-danger/20">
               {confirmDelete ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -226,17 +253,17 @@ function SheetBody({ initial, close }: { initial: Question | null; close: () => 
           </>
         ) : (
           <>
-            {suspected && (
+            {canReview && suspected && (
               <Button variant="outline" onClick={() => act("clear_duplicate")} disabled={!!busy}>
                 <CopyCheck /> Not a duplicate
               </Button>
             )}
-            {(status === "draft" || status === "pending" || status === "approved") && (
+            {canReview && (status === "draft" || status === "pending" || status === "approved") && (
               <Button variant="outline" onClick={() => act("reject")} disabled={!!busy}>
                 {busy === "reject" ? <Loader2 className="animate-spin" /> : <X />} Reject
               </Button>
             )}
-            {dirty ? (
+            {dirty && !locked ? (
               <Button onClick={() => save()} disabled={!!busy}>
                 {busy === "save" && <Loader2 className="animate-spin" />} Save changes
               </Button>
@@ -244,7 +271,7 @@ function SheetBody({ initial, close }: { initial: Question | null; close: () => 
               <Button onClick={() => act("submit")} disabled={!!busy}>
                 {busy === "submit" ? <Loader2 className="animate-spin" /> : <Send />} Submit for review
               </Button>
-            ) : status === "pending" ? (
+            ) : status === "pending" && canReview ? (
               <Button onClick={() => act("approve")} disabled={!!busy || suspected}
                 title={suspected ? "Clear or reject the duplicate flag first" : undefined}>
                 {busy === "approve" ? <Loader2 className="animate-spin" /> : <Check />} Approve
