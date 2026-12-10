@@ -2,6 +2,7 @@
 
 from models.approval import ApprovalRound, Notification, ReviewChallenge, TrusteeDecision
 from models.audit import AuditLog
+from models.distribution import CentrePackage, PackageEvent
 from models.auth import Permission, Role, User, UserSession
 from models.exam import Exam, exam_centres
 from models.organisation import Centre, Setter, Topic, Trustee
@@ -12,8 +13,10 @@ __all__ = [
     "ApprovalRound",
     "AuditLog",
     "Centre",
+    "CentrePackage",
     "Exam",
     "Notification",
+    "PackageEvent",
     "Paper",
     "PaperDNA",
     "PaperQuestion",

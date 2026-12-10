@@ -1,7 +1,7 @@
 """Test setup: every test session uses a fresh temporary SQLite database, never kavach.db,
 Gemini is unconfigured unless a test patches it, and the demo accounts share a test-only password
-(the generated accounts file, the Paper DNA key and trustee signing keys go to a temp folder, not
-backend/keys) and Twilio is never configured."""
+(the generated accounts file, the Paper DNA key, trustee signing keys, centre packages and their
+keys go to a temp folder, not backend/keys) and Twilio is never configured."""
 
 import os
 import sys
@@ -15,6 +15,10 @@ os.environ["DATABASE_URL"] = f"sqlite:///{(_tmp / 'test.db').as_posix()}"
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["DNA_KEY_FILE"] = str(_tmp / "paper-dna.key")
 os.environ["TRUSTEE_KEY_DIR"] = str(_tmp / "trustee-keys")
+# Phase 7: sealed packages and their keys also go to the temp folder.
+os.environ["PACKAGE_DIR"] = str(_tmp / "packages")
+os.environ["PACKAGE_KEY_FILE"] = str(_tmp / "package-master.key")
+os.environ["DISTRIBUTION_KEY_FILE"] = str(_tmp / "distribution.ed25519")
 # Never send real WhatsApp messages from tests.
 for _k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_WHATSAPP_FROM"):
     os.environ[_k] = ""
@@ -26,6 +30,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 import sample_data.accounts as accounts  # noqa: E402
 
 accounts.ACCOUNTS_FILE = _tmp / "demo-accounts.txt"
+accounts.OPERATORS_FILE = _tmp / "centre-operators.txt"
 
 from main import app  # noqa: E402
 

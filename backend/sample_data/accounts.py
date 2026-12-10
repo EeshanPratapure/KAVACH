@@ -7,6 +7,11 @@ to backend/keys/demo-accounts.txt (git-ignored).
 
 Regenerate every demo password (old sessions are revoked):
     python -m sample_data.accounts --reset-passwords
+
+Create one Centre Operator account for every centre that has none (Phase 7). Usernames are
+"op.<centre id>" (e.g. op.kv-del-002); each gets a random password written to
+backend/keys/centre-operators.txt (git-ignored). Existing accounts and passwords are not touched:
+    python -m sample_data.accounts --centre-operators
 """
 
 import sys
@@ -23,6 +28,7 @@ from utils.passwords import MIN_LENGTH, generate_password, hash_password
 from utils.roles import HOME_PATH, PERMISSIONS, ROLES
 
 ACCOUNTS_FILE = BASE_DIR / "keys" / "demo-accounts.txt"
+OPERATORS_FILE = BASE_DIR / "keys" / "centre-operators.txt"
 
 
 def sync_roles(db: Session) -> None:
@@ -136,10 +142,61 @@ def reset_passwords() -> None:
     print(f"Reset {len(rows)} passwords. Details: {ACCOUNTS_FILE}")
 
 
-__all__ = ["seed_accounts", "sync_roles", "reset_passwords", "HOME_PATH"]
+def create_centre_operators(db: Session, centre_ids: list[int] | None = None) -> list[tuple[str, str, str]]:
+    """One CENTRE_OPERATOR account per centre without an active operator. Each account is linked to
+    exactly one centre, which is all the backend lets it see. Returns (username, centre, password)."""
+    sync_roles(db)
+    role = db.scalar(select(Role).where(Role.code == "CENTRE_OPERATOR"))
+    staffed = set(db.scalars(select(User.centre_id).where(User.centre_id.is_not(None))))
+    query = select(Centre).order_by(Centre.mode.desc(), Centre.code)
+    if centre_ids is not None:
+        query = query.where(Centre.id.in_(centre_ids))
+    rows = []
+    for c in db.scalars(query):
+        if c.id in staffed:
+            continue
+        username = f"op.{c.code.lower()}"
+        if db.scalar(select(User.id).where(User.username == username)):
+            continue
+        password = generate_password()
+        db.add(User(username=username, full_name=f"Operator · {c.code}", email="", role_id=role.id,
+                    password_hash=hash_password(password), centre_id=c.id))
+        rows.append((username, c.code, password))
+    db.flush()
+    if rows:
+        log_event(db, category="security", action="Centre operator accounts created", actor="system (command line)",
+                  target=f"{len(rows)} accounts", details={"centres": len(rows), "password_source": "random"},
+                  commit=False)
+    return rows
+
+
+def _append_operators_file(rows: list[tuple[str, str, str]]) -> None:
+    OPERATORS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    new = not OPERATORS_FILE.exists()
+    with open(OPERATORS_FILE, "a", encoding="utf-8") as f:
+        if new:
+            f.write("KAVACH centre operator accounts — LOCAL ONLY. Git-ignored; never commit or share it.\n"
+                    f"{'USERNAME':<20}{'CENTRE':<14}PASSWORD\n")
+        f.write(f"# added {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC}\n")
+        f.writelines(f"{u:<20}{c:<14}{p}\n" for u, c, p in rows)
+
+
+def centre_operators_command() -> None:
+    init_db()
+    with SessionLocal() as db:
+        rows = create_centre_operators(db)
+        if rows:
+            _append_operators_file(rows)  # passwords are saved before the accounts are committed
+        db.commit()
+    print(f"Created {len(rows)} centre operator accounts." + (f" Passwords: {OPERATORS_FILE}" if rows else ""))
+
+
+__all__ = ["seed_accounts", "sync_roles", "reset_passwords", "create_centre_operators", "HOME_PATH"]
 
 if __name__ == "__main__":
     if "--reset-passwords" in sys.argv:
         reset_passwords()
+    elif "--centre-operators" in sys.argv:
+        centre_operators_command()
     else:
         print(__doc__)

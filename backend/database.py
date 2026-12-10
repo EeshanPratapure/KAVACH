@@ -78,13 +78,26 @@ def transaction(db: Session):
 
 
 def init_db() -> None:
-    """Create all tables that do not exist yet, then add any new columns."""
+    """Create all tables that do not exist yet, then add any new columns and indexes."""
     import models  # noqa: F401  (registers every model with Base)
 
     Base.metadata.create_all(bind=engine)
     _drop_empty_legacy_tables()
     _rebuild_empty_stale_tables()
     _add_missing_columns()
+    _create_missing_indexes()
+
+
+def _create_missing_indexes() -> None:
+    """create_all() skips the indexes of tables that already exist, so an index a model gained later
+    (or one a failed start never created) is added here. Forward-only; never drops an index."""
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            existing = {row[1] for row in conn.exec_driver_sql(f'PRAGMA index_list("{table.name}")')}
+            for index in table.indexes:
+                if index.name and index.name not in existing:
+                    index.create(bind=conn)
+                    print(f"KAVACH: created index {index.name} on {table.name}")
 
 
 # Tables from earlier designs that no model uses any more. Dropped only while empty.

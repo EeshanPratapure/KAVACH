@@ -11,6 +11,7 @@ import {
   ListChecks,
   ScanEye,
   ScrollText,
+  Send,
   Settings,
   ShieldCheck,
   UserCog,
@@ -120,16 +121,32 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "Distribution & forensics",
     items: [
       {
+        title: "Centre Distribution",
+        href: "/distribution",
+        icon: Send,
+        description: "Sealed, signed, centre-bound packages of approved papers: online download, offline transfers and READY status for all 500 centres.",
+        module: 6,
+        phase: 7,
+        status: "live",
+        capabilities: [
+          "Distribution only after 3 valid trustee signatures",
+          "AES-256-GCM sealed package per centre variant, Ed25519-signed manifest",
+          "Resumable downloads, verified in the browser and again on the server",
+          "Recorded physical transfer for offline centres",
+        ],
+        keywords: ["distribution", "package", "centres", "download", "ready", "transfer", "offline", "online"],
+      },
+      {
         title: "Offline Vault",
         href: "/offline-vault",
         icon: HardDriveDownload,
-        description: "Encrypted, centre-bound paper packages that open offline at exam time.",
+        description: "Open sealed centre packages offline at exam time with a signed, centre-bound release token.",
         module: 6,
-        phase: 7,
+        phase: 8,
         status: "planned",
         capabilities: [
-          "AES-256-GCM encrypted paper packages",
-          "Ed25519-signed authorisation tokens bound to a centre",
+          "Uses the AES-256-GCM sealed packages from Centre Distribution",
+          "Ed25519-signed release tokens bound to a centre",
           "Local verification and offline opening (PWA + IndexedDB)",
           "Local audit records synced back later",
         ],
@@ -213,7 +230,7 @@ export const WORKSPACE_ITEMS: NavItem[] = [
   ws({ title: "My Dashboard", href: "/setter", icon: FileQuestion, description: "Your questions, review outcomes and progress toward 75.", keywords: ["setter", "my", "progress"] }),
   ws({ title: "My Questions", href: "/setter/questions", icon: ListChecks, description: "Write, edit, submit and resubmit your questions.", keywords: ["draft", "submit", "my questions"] }),
   ws({ title: "Trustee Desk", href: "/trustee", icon: Gavel, description: "Papers awaiting your signed approval, your decisions and the approval history.", keywords: ["trustee", "approve"] }),
-  ws({ title: "Centre Desk", href: "/centre", icon: Building2, description: "Your examination centre, its mode and paper-package status.", keywords: ["centre", "operator", "package"] }),
+  ws({ title: "Centre Desk", href: "/centre", icon: Building2, description: "Download and verify your centre's sealed paper package; READY status and history.", keywords: ["centre", "operator", "package", "download", "verify", "ready"] }),
   ws({ title: "Audit Overview", href: "/auditor", icon: ScanEye, description: "Audit-chain integrity, security events and recent activity.", keywords: ["audit", "chain", "security", "logins"] }),
 ];
 

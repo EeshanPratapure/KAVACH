@@ -17,8 +17,8 @@ investigate suspected leaks.
 | 4 | Role-based access: sign-in, six roles, permissions, Setter / Controller portals, role dashboards | ✅ Done |
 | 5 | Paper Generator: exam setup, rule-checked 90-question papers, replacement, centre variants (Paper DNA), PDFs | ✅ Done |
 | 6 | Trustee portal, 3-of-5 Ed25519-signed approval, WhatsApp notifications (Twilio or labelled simulation) | ✅ Done |
-| 7 | Encryption and Offline Examination Vault | Planned |
-| 8 | Leak Detection (traces a leaked copy using the Phase 5 Paper DNA) | Planned |
+| 7 | Centre portal and secure online distribution: sealed AES-256-GCM packages, signed manifests, resumable verified downloads, offline transfers | ✅ Done |
+| 8 | Offline Examination Vault (opening sealed packages at the centre) and Leak Detection (Paper DNA) | Planned |
 | 9 | Integration, testing, polish, demo prep | Planned |
 
 ## Stack
@@ -28,7 +28,8 @@ investigate suspected leaks.
 - **Question Vault** — Google Gemini (`google-genai` SDK), PaddleOCR 3 + PaddlePaddle (CPU), PyMuPDF, RapidFuzz
 - **Papers** — PyMuPDF (PDF layout with built-in fonts), `cryptography` (AES-256-GCM for Paper DNA)
 - **Approval** — `cryptography` Ed25519 signatures; Twilio WhatsApp Sandbox over its REST API (`httpx`), optional
-- **Planned** — PWA / IndexedDB / Web Crypto, Ed25519 centre tokens
+- **Distribution** — `cryptography` (AES-256-GCM packages, Ed25519 manifests); Web Crypto (SHA-256, Ed25519) in the centre portal
+- **Planned** — PWA / IndexedDB offline opening, Ed25519 centre release tokens
 
 ## Run locally (Windows PowerShell)
 
@@ -114,7 +115,7 @@ All data is synthetic and generated deterministically by `backend/sample_data/se
 | Exam Controller | `controller` | Whole question bank, review, topics, setter monitor, bank readiness, **Paper Generator** (only this role), submits papers for approval |
 | Question Setter | `setter01` … `setter40` | Only their own questions: draft, edit, submit, resubmit after rejection |
 | Trustee | `trustee1` … `trustee5` | Review submitted papers and approve or reject them (signed); approval history |
-| Centre Operator | `centre.online`, `centre.offline` | Their own centre (package workflow arrives in Phase 7) |
+| Centre Operator | `centre.online`, `centre.offline`, `op.<centre id>` | Download and verify their own centre's sealed package only |
 | Audit Officer | `auditor` | Audit log, security events and approval register, read-only |
 
 - **Passwords are never hard-coded.** On first start the API creates the 50 demo accounts with
@@ -203,13 +204,56 @@ as **"Simulated — Twilio not configured"**. Either way they appear in each per
 delivery log on `/notifications`. Messages only point to the portal: there is no reply handler, so nothing can
 be approved by WhatsApp.
 
+## Centre distribution (Phase 7)
+
+1. **Gate.** The Exam Controller opens **Centre Distribution** (`/distribution`) and picks an exam. Packages can
+   be built only if the paper passes `release_eligible` — 3 distinct, valid Ed25519 trustee signatures over the
+   current package hash. This is re-checked when building and again at every centre verification.
+2. **Seal.** For each target centre KAVACH takes that centre's own Paper DNA variant and writes its question
+   paper (questions and shuffled options in that centre's order — **no answer key, explanations or master
+   positions**). It encrypts it with **AES-256-GCM** under a fresh data key; the GCM associated data binds it
+   to the package, exam, centre, paper, variant and approval round. The data key is stored only wrapped with
+   the package master key and is **not given to centres in this phase** — packages stay sealed until a later
+   key release. The file goes to `backend/packages/` (git-ignored).
+3. **Sign.** A manifest (package, exam ID, centre ID, paper and variant IDs, approval round and hash,
+   ciphertext SHA-256, size) is signed with the KAVACH distribution **Ed25519** key.
+4. **Download.** An operator signs in and sees only their own centre's packages (`/centre`); another
+   centre's package ID returns 404 and the attempt is logged as a critical security event. The browser
+   downloads in small `Range` requests, so an interrupted download resumes from the last byte; `If-Range`
+   with the package hash restarts it if the package was replaced meanwhile.
+5. **Verify.** The browser checks the SHA-256 against the signed manifest, the Ed25519 signature (Web
+   Crypto) and the exam/centre IDs, then reports to the server, which repeats every check — file present,
+   hash, signature, exam and centre binding, trustee approval still valid, and authenticated decryption
+   against the content hash. **Only then is the centre READY.** A failure marks the package failed for the
+   controller, who can let the centre retry or **reissue** it (new data key, old file withdrawn).
+6. **Offline centres** have no network download. The controller exports the sealed file for physical
+   transfer and **records the hand-over** (medium and reference); only then does the centre count as
+   delivered. Opening it at the centre is the next phase (Offline Vault).
+
+Every build, download part, verification, refusal, transfer, export and reissue is stored in
+`package_events` (with the user and time) and summarised in the hash-chained audit log.
+
+**Operator accounts.** `centre.online` and `centre.offline` exist from the start. Create one account for every
+other centre (username `op.<centre id>`, random passwords written to git-ignored
+`backend/keys/centre-operators.txt`; existing accounts are not touched):
+
+```powershell
+cd backend; .\.venv\Scripts\python.exe -m sample_data.accounts --centre-operators
+```
+
+**Keys.** `backend/keys/package-master.key` (wraps package data keys) and `backend/keys/distribution.ed25519`
+(signs manifests) are created on first use, git-ignored and must be backed up. Honest limit: both sit on the
+backend machine, so this protects against substituted, corrupted or wrong-centre packages and a copied
+database — not against someone who controls the server.
+
 ## Live vs demo data
 
 The Command Centre reads **live** figures from `GET /api/dashboard/summary` (centres, question bank,
 setters, difficulty, trustee identities). Once a paper has been submitted for approval, the current
 examination, trustee decisions and approval readiness come live from the latest approval round, and the
-header bell is the real inbox. Sections that depend on modules not built yet — security activity, alerts,
-packages and connectivity (and the examination itself before any submission) — use a **demo
+header bell is the real inbox. Once packages are distributed, "Packages distributed" is live too (online
+centres verified + offline transfers recorded). Sections that depend on modules not built yet — security
+activity, alerts and connectivity (and the examination itself before any submission) — use a **demo
 scenario** from `frontend/services/demo/exam-scenario.ts`. Every such section carries a "Demo" badge
 in the UI, and each part is replaced by real data when its phase is delivered.
 
@@ -225,5 +269,6 @@ frontend/   Next.js app — app/ (routes), components/kavach (design system), co
 Copy `backend/.env.example` to `backend/.env` for local settings: `GEMINI_API_KEY` and
 `GEMINI_MODEL` for AI generation (free key from Google AI Studio), sign-in settings
 (`DEMO_PASSWORD`, `SESSION_HOURS`, `SESSION_COOKIE_SECURE`), `DNA_KEY_FILE` (Paper DNA key location),
-`TRUSTEE_KEY_DIR` (trustee signing keys) and the optional Twilio WhatsApp Sandbox settings.
+`TRUSTEE_KEY_DIR` (trustee signing keys), `PACKAGE_DIR` / `PACKAGE_KEY_FILE` / `DISTRIBUTION_KEY_FILE`
+(centre packages and their keys) and the optional Twilio WhatsApp Sandbox settings.
 `.env` files and private keys are git-ignored and must never be committed.

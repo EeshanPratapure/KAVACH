@@ -16,6 +16,9 @@ PERMISSIONS: dict[str, str] = {
     "papers.approve": "Review a submitted paper and approve or reject it as a trustee (signed decision)",
     "approvals.read": "View approval rounds, trustee decisions, signature checks and notification logs",
     "centre.view_own": "View the examination centre linked to this account",
+    "centre.packages": "Download and verify the encrypted paper package of the centre linked to this account",
+    "distribution.read": "View package distribution status across all centres",
+    "distribution.manage": "Distribute approved papers to centres, retry failed deliveries and record offline transfers",
     "audit.read": "Read the audit log and verify its hash chain",
     "users.manage": "View user accounts and the role-permission matrix",
 }
@@ -25,8 +28,10 @@ ROLES: dict[str, dict] = {
         "name": "Super Admin",
         "description": "Oversees the platform, accounts and roles.",
         # Separation of duties: only the Exam Controller builds papers and sees answer keys, and only
-        # trustees decide on papers. The Super Admin can watch both, not act.
-        "permissions": [p for p in PERMISSIONS if p not in ("papers.generate", "papers.approve")],
+        # trustees decide on papers. The Super Admin can watch both, not act. Distribution is run by the
+        # Exam Controller; packages are downloaded only by each centre's own operator.
+        "permissions": [p for p in PERMISSIONS if p not in ("papers.generate", "papers.approve",
+                                                            "distribution.manage", "centre.packages")],
     },
     "EXAM_CONTROLLER": {
         "name": "Exam Controller",
@@ -34,6 +39,7 @@ ROLES: dict[str, dict] = {
         "permissions": [
             "dashboard.view", "system.read", "questions.read_all", "questions.manage", "questions.review",
             "topics.manage", "setters.read", "papers.generate", "approvals.read",
+            "distribution.read", "distribution.manage",
         ],
     },
     "QUESTION_SETTER": {
@@ -48,13 +54,13 @@ ROLES: dict[str, dict] = {
     },
     "CENTRE_OPERATOR": {
         "name": "Centre Operator",
-        "description": "Receives and opens the paper package for one centre (package workflow arrives in a later phase).",
-        "permissions": ["centre.view_own"],
+        "description": "Downloads and verifies the sealed paper package for one centre only.",
+        "permissions": ["centre.view_own", "centre.packages"],
     },
     "AUDIT_OFFICER": {
         "name": "Audit Officer",
         "description": "Read-only oversight of the audit trail and platform status.",
-        "permissions": ["audit.read", "dashboard.view", "system.read", "approvals.read"],
+        "permissions": ["audit.read", "dashboard.view", "system.read", "approvals.read", "distribution.read"],
     },
 }
 

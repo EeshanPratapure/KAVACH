@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     # Link included in notifications (the portal, where all decisions happen).
     app_url: str = "http://localhost:3000"
 
+    # Centre distribution (Phase 7). Encrypted package files (git-ignored folder), the AES-256 master
+    # key that wraps each package's data key, and the Ed25519 key that signs package manifests.
+    # Keys are created on first use and must be backed up.
+    package_dir: str = str(BASE_DIR / "packages")
+    package_key_file: str = str(BASE_DIR / "keys" / "package-master.key")
+    distribution_key_file: str = str(BASE_DIR / "keys" / "distribution.ed25519")
+
     # Twilio WhatsApp Sandbox (Phase 6). Leave empty to use the labelled simulation mode.
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""

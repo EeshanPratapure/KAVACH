@@ -778,3 +778,150 @@ export interface NotificationStatusInfo {
   configured_recipients: number;
   detail: string;
 }
+
+// ---------- Phase 7: centre distribution ----------
+
+export type PackageStatus =
+  | "published"
+  | "downloading"
+  | "downloaded"
+  | "verified"
+  | "failed"
+  | "awaiting_transfer"
+  | "transferred"
+  | "superseded";
+
+export interface CentrePackageInfo {
+  id: number;
+  code: string;
+  attempt: number;
+  status: PackageStatus;
+  mode: "online" | "offline";
+  exam_id: number;
+  exam_code: string;
+  exam_name: string;
+  exam_date: string;
+  paper_code: string;
+  variant_code: string;
+  round_code: string;
+  centre_code: string;
+  size_bytes: number;
+  ciphertext_sha256: string;
+  package_sha256: string;
+  signing_key_id: string;
+  created_at: string;
+  first_download_at: string | null;
+  downloaded_at: string | null;
+  verified_at: string | null;
+  verified_by: string;
+  failed_at: string | null;
+  failure_reason: string;
+  transferred_at: string | null;
+  transfer_medium: string;
+  transfer_reference: string;
+  transferred_by: string;
+  superseded_at: string | null;
+}
+
+export interface PackageEventInfo {
+  id: number;
+  package_code: string;
+  centre_code: string;
+  actor: string;
+  kind: "built" | "download" | "verify" | "denied" | "transfer" | "retry" | "export";
+  outcome: "ok" | "partial" | "failed" | "refused";
+  range_start: number | null;
+  range_end: number | null;
+  bytes_served: number | null;
+  detail: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface DistributionCounts {
+  assigned: number;
+  online: number;
+  offline: number;
+  packaged: number;
+  pending: number;
+  downloaded: number;
+  verified: number;
+  failed: number;
+  awaiting_transfer: number;
+  transferred: number;
+  not_built: number;
+}
+
+export interface DistributionExamInfo {
+  exam_id: number;
+  exam_code: string;
+  exam_name: string;
+  exam_date: string;
+  paper_code: string | null;
+  paper_status: string | null;
+  round_code: string | null;
+  eligible: boolean;
+  counts: DistributionCounts;
+}
+
+export interface DistributionCentreRow {
+  id: number;
+  code: string;
+  name: string;
+  city: string;
+  state: string;
+  region: string;
+  mode: "online" | "offline";
+  assigned: boolean;
+  operators: number;
+  package: CentrePackageInfo | null;
+}
+
+export interface DistributionOverviewInfo extends DistributionExamInfo {
+  total_centres: number;
+  total_online: number;
+  total_offline: number;
+  signing_key_id: string;
+  centres: DistributionCentreRow[];
+  events: PackageEventInfo[];
+}
+
+export interface DistributeResultInfo {
+  created: number;
+  skipped: number;
+  online: number;
+  offline: number;
+  message: string;
+}
+
+export interface SignedManifestInfo {
+  package_id: number;
+  manifest_json: string;
+  signature: string;
+  algorithm: "Ed25519";
+  public_key: string;
+  signing_key_id: string;
+}
+
+export interface PackageCheck {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface PackageVerifyResult {
+  ok: boolean;
+  status: PackageStatus;
+  ready: boolean;
+  checks: PackageCheck[];
+  package: CentrePackageInfo;
+}
+
+export interface CentrePackagesInfo {
+  centre_code: string;
+  centre_mode: "online" | "offline";
+  ready: boolean;
+  packages: CentrePackageInfo[];
+  events: PackageEventInfo[];
+}
+
+export type TransferMedium = "courier" | "secure-usb" | "hand-delivery" | "other";

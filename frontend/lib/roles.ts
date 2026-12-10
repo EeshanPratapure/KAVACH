@@ -48,6 +48,8 @@ export const ROUTE_ACCESS: Record<string, RoleCode[]> = {
   // Read-only for admin, controller and auditor; only trustees decide (on /trustee/rounds/*).
   "/approvals": [ADMIN, CONTROLLER, "TRUSTEE", "AUDIT_OFFICER"],
   "/notifications": [ADMIN, CONTROLLER, "TRUSTEE", "AUDIT_OFFICER"],
+  // Admin and auditor watch; only the Exam Controller distributes. Operators use /centre.
+  "/distribution": [ADMIN, CONTROLLER, "AUDIT_OFFICER"],
   "/offline-vault": [ADMIN, CONTROLLER, "CENTRE_OPERATOR"],
   "/leak-detection": [ADMIN, CONTROLLER, "AUDIT_OFFICER"],
   "/audit": [ADMIN, "AUDIT_OFFICER"],

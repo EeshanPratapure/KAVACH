@@ -6,7 +6,15 @@
  * UI components receive one typed view model and never hard-code data.
  */
 
-import type { ApprovalRoundInfo, CommandCentreData, DashboardSummary, ExamSession, ReadinessStage, TrusteeStatus } from "@/lib/types";
+import type {
+  ApprovalRoundInfo,
+  CommandCentreData,
+  DashboardSummary,
+  DistributionExamInfo,
+  ExamSession,
+  ReadinessStage,
+  TrusteeStatus,
+} from "@/lib/types";
 
 import { api } from "./api";
 import {
@@ -69,7 +77,9 @@ function buildTrustees(summary: DashboardSummary): TrusteeStatus[] {
 }
 
 function buildReadiness(summary: DashboardSummary, approvalsReceived: number, approvalsRequired: number,
-  round: ApprovalRoundInfo | null) {
+  round: ApprovalRoundInfo | null, distribution: DistributionExamInfo | null) {
+  // Phase 7: delivered = online centres verified + offline transfers recorded, of the centres sitting the exam.
+  const delivered = distribution ? distribution.counts.verified + distribution.counts.transferred : 0;
   const q = summary.questions;
   const quotaTotal = summary.setters.reduce((sum, s) => sum + s.quota, 0);
   const submitted = summary.setters.reduce((sum, s) => sum + Math.min(s.submitted, s.quota), 0);
@@ -102,9 +112,11 @@ function buildReadiness(summary: DashboardSummary, approvalsReceived: number, ap
     },
     {
       label: "Packages distributed",
-      percent: pct(DEMO_PACKAGES.prepared, DEMO_PACKAGES.total),
-      detail: `${DEMO_PACKAGES.prepared} of ${DEMO_PACKAGES.total} centre packages`,
-      source: "demo",
+      percent: distribution ? pct(delivered, distribution.counts.assigned) : pct(DEMO_PACKAGES.prepared, DEMO_PACKAGES.total),
+      detail: distribution
+        ? `${delivered} of ${distribution.counts.assigned} centres verified or transferred`
+        : `${DEMO_PACKAGES.prepared} of ${DEMO_PACKAGES.total} centre packages`,
+      source: distribution ? "live" : "demo",
     },
     {
       label: "Centres reachable",
@@ -117,8 +129,18 @@ function buildReadiness(summary: DashboardSummary, approvalsReceived: number, ap
   return { overall, stages };
 }
 
+/** The released exam with packages (Phase 7), or null — the stage then stays on demo data. */
+async function latestDistribution(): Promise<DistributionExamInfo | null> {
+  try {
+    const exams = await api.distributionExams();
+    return exams.find((e) => e.eligible && e.counts.packaged > 0) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getCommandCentre(): Promise<CommandCentreData> {
-  const [summary, round] = await Promise.all([api.dashboard(), latestRound()]);
+  const [summary, round, distribution] = await Promise.all([api.dashboard(), latestRound(), latestDistribution()]);
   const trustees = round ? liveTrustees(summary, round) : buildTrustees(summary);
   const required = summary.rules.min_trustee_approvals;
   const received = trustees.filter((t) => t.decision === "approved").length;
@@ -137,7 +159,7 @@ export async function getCommandCentre(): Promise<CommandCentreData> {
     approvals,
     activity: demoActivity(),
     alerts: demoAlerts(Math.max(0, required - received), round?.paper_code),
-    readiness: buildReadiness(summary, received, required, round),
+    readiness: buildReadiness(summary, received, required, round, distribution),
   };
 }
 

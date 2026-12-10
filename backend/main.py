@@ -11,7 +11,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from config import settings
-from routes import approvals, auth, catalog, dashboard, notifications, papers, portals, questions, system
+from routes import (approvals, auth, catalog, dashboard, distribution, notifications, papers, portals, questions,
+                    system)
 from sample_data.seed import seed
 
 
@@ -31,6 +32,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Centre package downloads read these to resume safely (Range / If-Range).
+    expose_headers=["Content-Range", "ETag", "Content-Length", "Accept-Ranges"],
 )
 
 app.include_router(system.router)
@@ -42,6 +45,8 @@ app.include_router(catalog.router)
 app.include_router(papers.router)
 app.include_router(approvals.router)
 app.include_router(notifications.router)
+app.include_router(distribution.router)
+app.include_router(distribution.centre_router)
 
 
 @app.get("/", include_in_schema=False)

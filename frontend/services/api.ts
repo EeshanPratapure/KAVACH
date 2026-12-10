@@ -5,9 +5,14 @@ import type {
   ApprovalStatusInfo,
   AuditOverview,
   CentreOverview,
+  CentrePackageInfo,
+  CentrePackagesInfo,
   DashboardSummary,
   Decision,
   DecisionResultInfo,
+  DistributeResultInfo,
+  DistributionExamInfo,
+  DistributionOverviewInfo,
   ExamInfo,
   ExamInput,
   ExamSetup,
@@ -19,6 +24,7 @@ import type {
   OcrResult,
   OcrStatus,
   OverviewResponse,
+  PackageVerifyResult,
   PaperInfo,
   PaperVariantInfo,
   ParsedQuestion,
@@ -28,15 +34,17 @@ import type {
   QuestionQuery,
   QuestionStats,
   Readiness,
-  ReviewPackage,
-  ReviewAction,
   ReplaceResult,
   ReplacementCandidate,
+  ReviewAction,
+  ReviewPackage,
   ReviewResult,
   SessionInfo,
   SetterInfo,
   SetterOverview,
+  SignedManifestInfo,
   TopicInfo,
+  TransferMedium,
   TrusteeKey,
   TrusteeOverview,
   VerifyReport,
@@ -187,6 +195,22 @@ export const api = {
 
   // Trustee approval (Phase 6)
   approvalStatus: (examId: number) => apiFetch<ApprovalStatusInfo>(`/api/approvals/exams/${examId}`),
+  // Phase 7: centre distribution (controller / oversight)
+  distributionExams: () => apiFetch<DistributionExamInfo[]>("/api/distribution/exams", {}, 20_000),
+  distributionOverview: (examId: number) => apiFetch<DistributionOverviewInfo>(`/api/distribution/exams/${examId}`, {}, 20_000),
+  distribute: (examId: number, centreIds: number[] | null) =>
+    send<DistributeResultInfo>(`/api/distribution/exams/${examId}/packages`, "POST", { centre_ids: centreIds }, 120_000),
+  retryPackage: (packageId: number, reason: string) =>
+    send<CentrePackageInfo>(`/api/distribution/packages/${packageId}/retry`, "POST", { reason }, 30_000),
+  recordTransfer: (packageId: number, medium: TransferMedium, reference: string) =>
+    send<CentrePackageInfo>(`/api/distribution/packages/${packageId}/transfer`, "POST", { medium, reference }),
+  exportOfflinePackage: (packageId: number, code: string) =>
+    downloadFile(`/api/distribution/packages/${packageId}/file`, `${code}.kvpkg`),
+  // Phase 7: centre operator (own centre only)
+  myPackages: () => apiFetch<CentrePackagesInfo>("/api/centre/packages"),
+  packageManifest: (packageId: number) => apiFetch<SignedManifestInfo>(`/api/centre/packages/${packageId}/manifest`),
+  verifyPackage: (packageId: number, body: { ciphertext_sha256: string; size: number; client_signature: "valid" | "invalid" | "unsupported" }) =>
+    send<PackageVerifyResult>(`/api/centre/packages/${packageId}/verify`, "POST", body, 60_000),
   submitForApproval: (examId: number) => send<ApprovalStatusInfo>(`/api/approvals/exams/${examId}/submit`, "POST"),
   withdrawApproval: (examId: number, reason: string) =>
     send<ApprovalStatusInfo>(`/api/approvals/exams/${examId}/withdraw`, "POST", { reason }),
