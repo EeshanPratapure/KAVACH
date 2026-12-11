@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ApiErrorState } from "@/components/kavach/api-error";
 import { useUser } from "@/components/kavach/auth";
 import { FadeIn } from "@/components/kavach/motion";
+import { TrustlinePanel } from "@/components/trustline/trustline-panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
 import { canAccess, ROLE_META } from "@/lib/roles";
@@ -85,6 +86,12 @@ export function CommandCentre() {
               </div>
             </FadeIn>
           </div>
+
+          {user?.permissions.includes("trustline.read") && (
+            <FadeIn delay={0.18}>
+              <TrustlinePanel />
+            </FadeIn>
+          )}
 
           <FadeIn delay={0.2} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="lg:col-span-2">

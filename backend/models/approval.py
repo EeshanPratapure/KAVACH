@@ -111,3 +111,12 @@ class Notification(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # TRUSTLINE (Phase 11). Statuses add: retrying, delivered, read (Twilio receipts), in_app (never sent
+    # by WhatsApp) and replied (answer to an inbound command).
+    category: Mapped[str] = mapped_column(String(16), default="")  # approval, question, distribution, security…
+    provider: Mapped[str] = mapped_column(String(16), default="")  # twilio | mock
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    dedupe_key: Mapped[str] = mapped_column(String(120), default="", index=True)

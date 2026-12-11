@@ -110,6 +110,22 @@ Generated from the FastAPI routes (`backend/routes/*.py`). Interactive docs with
 | GET | `/api/notifications/mine` | signed in |  |
 | POST | `/api/notifications/mine/read` | signed in |  |
 
+## trustline
+
+Phase 11. The two webhooks have no session by design: they require Twilio's `X-Twilio-Signature` (HMAC-SHA1 of `TRUSTLINE_PUBLIC_URL` + path + sorted form fields), return `503` in mock mode and `403` for a missing or wrong signature.
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/trustline/status` | `trustline.read` | Provider and mode, message counts, webhook health |
+| GET | `/api/trustline/messages` | `trustline.read` | History; `view` = all, pending, failed, incidents (incidents need `audit.read`; security notices hidden otherwise) |
+| GET | `/api/trustline/events` | `trustline.read` | Inbound commands, receipts, refused and duplicate webhook calls |
+| POST | `/api/trustline/simulate` | `trustline.read` | Run a command as yourself; nothing is sent |
+| POST | `/api/trustline/test` | `trustline.manage` | Test message to an active account (default: yourself) |
+| POST | `/api/trustline/retry` | `trustline.manage` | Retry due and failed messages now |
+| POST | `/api/trustline/reminders` | `papers.generate` | Remind trustees who have not decided (at most once an hour) |
+| POST | `/api/trustline/webhook/inbound` | Twilio signature | Read-only commands, answered with TwiML |
+| POST | `/api/trustline/webhook/status` | Twilio signature | Delivery receipts |
+
 ## papers
 
 | Method | Path | Access | Purpose |

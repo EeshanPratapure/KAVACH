@@ -62,10 +62,13 @@ def log_event(
     )
     entry.entry_hash = compute_hash(prev_hash, entry)
     db.add(entry)
+    db.flush()
+    # TRUSTLINE (Phase 11): role-based WhatsApp/in-app notices for this action, in the same transaction.
+    from services.trustline_rules import on_audit_event  # local import: avoids an import cycle
+
+    on_audit_event(db, entry)
     if commit:
         db.commit()
-    else:
-        db.flush()
     return entry
 
 

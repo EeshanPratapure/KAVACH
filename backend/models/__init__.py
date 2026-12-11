@@ -11,6 +11,7 @@ from models.forensics import (DnaPaperRecord, DnaRegistryEntry, EvidenceFile, Fo
 from models.organisation import Centre, Setter, Topic, Trustee
 from models.paper import Paper, PaperDNA, PaperQuestion, PaperVariant
 from models.question import Question
+from models.trustline import TrustlineEvent
 
 __all__ = [
     "AirlockEvent",
@@ -36,6 +37,7 @@ __all__ = [
     "Topic",
     "Trustee",
     "TrusteeDecision",
+    "TrustlineEvent",
     "User",
     "UserSession",
     "DnaPaperRecord",

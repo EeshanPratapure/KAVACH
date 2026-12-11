@@ -124,7 +124,13 @@ Columns: `id` integer (PK); `code` varchar(40) (unique); `paper_id` integer (→
 
 Delivery log for WhatsApp notices (Twilio sandbox) and their simulated fallback. Messages only point people to the portal; nothing can be approved by message.
 
-Columns: `id` integer (PK); `event` varchar(40); `channel` varchar(16); `user_id` integer (→ users.id, nullable); `recipient` varchar(160); `to_masked` varchar(40); `title` varchar(160); `body` text; `href` varchar(200); `status` varchar(12); `provider_sid` varchar(64); `error` text; `round_id` integer (→ approval_rounds.id, nullable); `created_at` datetime; `sent_at` datetime (nullable); `read_at` datetime (nullable).
+Columns: `id` integer (PK); `event` varchar(40); `channel` varchar(16); `user_id` integer (→ users.id, nullable); `recipient` varchar(160); `to_masked` varchar(40); `title` varchar(160); `body` text; `href` varchar(200); `status` varchar(12); `provider_sid` varchar(64); `error` text; `round_id` integer (→ approval_rounds.id, nullable); `created_at` datetime; `sent_at` datetime (nullable); `read_at` datetime (nullable); Phase 11: `category` varchar(16); `provider` varchar(16); `attempts` integer; `next_attempt_at` datetime (nullable); `delivered_at` datetime (nullable); `status_at` datetime (nullable); `dedupe_key` varchar(120) (indexed). Statuses: queued, retrying, sent, delivered, read, failed, simulated, in_app, replied.
+
+### `trustline_events` (TrustlineEvent)
+
+Phase 11. One row per webhook event: inbound message, delivery receipt, refused call (bad signature), duplicate, or portal simulation. `(kind, ref)` is unique, so a provider retrying the same webhook is recognised.
+
+Columns: `id` integer (PK); `kind` varchar(16); `provider` varchar(16); `ref` varchar(80); `from_masked` varchar(40); `user_id` integer (→ users.id, nullable); `command` varchar(40); `outcome` varchar(24); `detail` varchar(300); `received_at` datetime.
 
 ### `review_challenges` (ReviewChallenge)
 

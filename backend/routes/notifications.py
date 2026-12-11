@@ -46,6 +46,8 @@ def log(limit: int = 200, db: Session = Depends(get_db), user: User = Depends(ca
     q = select(Notification).order_by(Notification.id.desc()).limit(max(1, min(limit, 500)))
     if not (user.can("approvals.read") or user.can("papers.generate")):
         q = q.where(Notification.user_id == user.id)  # trustees: only their own notices
+    elif not user.can("audit.read"):
+        q = q.where(Notification.category != "security")  # TRUSTLINE incidents: auditors and admins only
     return [_out(n) for n in db.scalars(q)]
 
 

@@ -23,6 +23,8 @@ PERMISSIONS: dict[str, str] = {
     "audit.read": "Read the audit log and verify its hash chain",
     "forensics.investigate": "Run leak investigations: upload evidence, match it against the Paper DNA registry, export reports",
     "users.manage": "View user accounts and the role-permission matrix",
+    "trustline.read": "View TRUSTLINE WhatsApp status, message history and webhook health; try commands as yourself",
+    "trustline.manage": "Send TRUSTLINE test messages and retry failed messages",
 }
 
 ROLES: dict[str, dict] = {
@@ -42,7 +44,7 @@ ROLES: dict[str, dict] = {
         "permissions": [
             "dashboard.view", "system.read", "questions.read_all", "questions.manage", "questions.review",
             "topics.manage", "setters.read", "papers.generate", "approvals.read",
-            "distribution.read", "distribution.manage",
+            "distribution.read", "distribution.manage", "trustline.read",
         ],
     },
     "QUESTION_SETTER": {
@@ -64,7 +66,7 @@ ROLES: dict[str, dict] = {
         "name": "Audit Officer",
         "description": "Read-only oversight of the audit trail and platform status.",
         "permissions": ["audit.read", "dashboard.view", "system.read", "approvals.read", "distribution.read",
-                        "forensics.investigate"],
+                        "forensics.investigate", "trustline.read"],
     },
 }
 

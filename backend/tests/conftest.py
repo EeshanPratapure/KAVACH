@@ -23,8 +23,11 @@ os.environ["DISTRIBUTION_KEY_FILE"] = str(_tmp / "distribution.ed25519")
 os.environ["EVIDENCE_DIR"] = str(_tmp / "evidence")
 os.environ["EVIDENCE_KEY_FILE"] = str(_tmp / "evidence.key")
 # Never send real WhatsApp messages from tests.
-for _k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_WHATSAPP_FROM"):
+for _k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_WHATSAPP_FROM", "TRUSTLINE_NUMBERS",
+           "TRUSTLINE_PUBLIC_URL", "TWILIO_TRUSTEE_NUMBERS", "TWILIO_CONTROLLER_NUMBER"):
     os.environ[_k] = ""
+os.environ["TRUSTLINE_PROVIDER"] = "auto"
+os.environ["TRUSTLINE_WORKER_SECONDS"] = "0"  # TRUSTLINE tests drive retries and reminders directly
 os.environ["DEMO_PASSWORD"] = TEST_PASSWORD = "test-only-password-1"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

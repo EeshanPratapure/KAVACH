@@ -1,26 +1,18 @@
 "use client";
 
-import { AlertTriangle, BellRing, CheckCircle2, Clock3, FlaskConical, MessageSquareOff, XCircle } from "lucide-react";
+import { AlertTriangle, BellRing, CheckCircle2, FlaskConical, MessageSquareOff } from "lucide-react";
 
 import { ApiErrorState } from "@/components/kavach/api-error";
 import { EmptyState } from "@/components/kavach/empty-state";
 import { FadeIn } from "@/components/kavach/motion";
 import { PageHeader } from "@/components/kavach/page-header";
 import { SectionCard } from "@/components/kavach/section-card";
-import { StatusBadge } from "@/components/kavach/status-badge";
 import { CardSkeleton } from "@/components/portals/shared";
+import { DeliveryBadge } from "@/components/trustline/delivery-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useApi } from "@/hooks/use-api";
 import { formatDate, formatTime } from "@/lib/format";
-import type { NotificationDelivery } from "@/lib/types";
 import { api } from "@/services/api";
-
-function DeliveryBadge({ status }: { status: NotificationDelivery }) {
-  if (status === "sent") return <StatusBadge tone="success" icon={<CheckCircle2 />}>Sent</StatusBadge>;
-  if (status === "failed") return <StatusBadge tone="danger" icon={<XCircle />}>Failed</StatusBadge>;
-  if (status === "queued") return <StatusBadge tone="info" icon={<Clock3 />}>Sending</StatusBadge>;
-  return <StatusBadge tone="neutral" icon={<FlaskConical />}>Simulated</StatusBadge>;
-}
 
 const EVENTS: Record<string, string> = {
   round_opened: "Approval requested",

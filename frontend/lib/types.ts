@@ -778,7 +778,10 @@ export interface TrusteeKey {
   key_id: string | null;
 }
 
-export type NotificationDelivery = "queued" | "sent" | "failed" | "simulated";
+export type NotificationDelivery =
+  | "queued" | "sent" | "failed" | "simulated"
+  // TRUSTLINE (Phase 11)
+  | "retrying" | "delivered" | "read" | "in_app" | "replied";
 
 export interface NotificationInfo {
   id: number;
@@ -1265,4 +1268,75 @@ export interface AuditChain {
   checked: number;
   total: number;
   broken_at_id: number | null;
+}
+
+// ---------- KAVACH TRUSTLINE (Phase 11) ----------
+
+export interface TrustlineStatus {
+  provider: "twilio" | "mock";
+  live: boolean;
+  detail: string;
+  configured_recipients: number;
+  counts: { total: number; sent: number; delivered: number; failed: number; pending: number; simulated: number; in_app: number };
+  webhook: {
+    enabled: boolean;
+    public_url_set: boolean;
+    inbound_path: string;
+    status_path: string;
+    receipts_enabled: boolean;
+    last_inbound_at: string | null;
+    last_status_at: string | null;
+    rejected_24h: number;
+    duplicates_24h: number;
+  };
+  worker_seconds: number;
+  max_attempts: number;
+  reminder_hours: number;
+  can_manage: boolean;
+  can_remind: boolean;
+}
+
+export interface TrustlineMessage {
+  id: number;
+  event: string;
+  category: string;
+  recipient: string;
+  to_masked: string;
+  title: string;
+  body: string;
+  href: string;
+  status: NotificationDelivery;
+  provider: string;
+  attempts: number;
+  error: string;
+  created_at: string;
+  sent_at: string | null;
+  delivered_at: string | null;
+  next_attempt_at: string | null;
+}
+
+export interface TrustlineEventInfo {
+  id: number;
+  kind: "inbound" | "status" | "rejected" | "duplicate" | "simulated";
+  provider: string;
+  from_masked: string;
+  user: string | null;
+  command: string;
+  outcome: string;
+  detail: string;
+  received_at: string;
+}
+
+export type TrustlineView = "all" | "pending" | "failed" | "incidents";
+
+export interface TrustlineSimulation {
+  command: string;
+  outcome: string;
+  reply: string;
+  simulated: boolean;
+}
+
+export interface TrustlineCount {
+  count: number;
+  detail: string;
 }

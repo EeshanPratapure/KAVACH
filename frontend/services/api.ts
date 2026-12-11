@@ -33,6 +33,12 @@ import type {
   HealthResponse,
   NotificationInfo,
   NotificationStatusInfo,
+  TrustlineCount,
+  TrustlineEventInfo,
+  TrustlineMessage,
+  TrustlineSimulation,
+  TrustlineStatus,
+  TrustlineView,
   OcrResult,
   OcrStatus,
   OverviewResponse,
@@ -298,6 +304,16 @@ export const api = {
   // Notifications (Phase 6)
   notificationStatus: () => apiFetch<NotificationStatusInfo>("/api/notifications/status"),
   notificationLog: () => apiFetch<NotificationInfo[]>("/api/notifications"),
+
+  // KAVACH TRUSTLINE (Phase 11): WhatsApp status, history, webhook health and tests
+  trustlineStatus: () => apiFetch<TrustlineStatus>("/api/trustline/status"),
+  trustlineMessages: (view: TrustlineView = "all", limit = 12) =>
+    apiFetch<TrustlineMessage[]>(`/api/trustline/messages${toQuery({ view, limit })}`),
+  trustlineEvents: () => apiFetch<TrustlineEventInfo[]>("/api/trustline/events?limit=8"),
+  trustlineSimulate: (text: string) => send<TrustlineSimulation>("/api/trustline/simulate", "POST", { text }),
+  trustlineTest: () => send<TrustlineMessage>("/api/trustline/test", "POST", {}),
+  trustlineRetry: () => send<TrustlineCount>("/api/trustline/retry", "POST"),
+  trustlineReminders: () => send<TrustlineCount>("/api/trustline/reminders", "POST"),
   myNotifications: () => apiFetch<NotificationInfo[]>("/api/notifications/mine"),
   markNotificationsRead: () => send<void>("/api/notifications/mine/read", "POST"),
 

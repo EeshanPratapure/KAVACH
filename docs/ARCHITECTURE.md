@@ -28,7 +28,7 @@ backend owns every rule, key and record; the frontend only renders and, at centr
 | Backend | Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2, SQLite, pytest |
 | Crypto | `cryptography`: AES-256-GCM, Ed25519, ECDH P-256, HKDF; SHA-256 everywhere; scrypt for passwords |
 | Documents | PyMuPDF (paper PDFs, forensic reports, PDF text), PaddleOCR 3 (scans and photos), RapidFuzz (duplicates, forensic matching) |
-| Optional services | Google Gemini (question drafts), Twilio WhatsApp Sandbox (trustee alerts; labelled simulation when not configured) |
+| Optional services | Google Gemini (question drafts), Twilio WhatsApp Sandbox via KAVACH TRUSTLINE (role-based notices, signed webhooks, read-only commands; mock provider with labelled simulation when not configured) |
 
 ## Lifecycle of a paper
 

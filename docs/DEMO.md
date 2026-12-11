@@ -24,7 +24,8 @@ cd frontend; npm run dev
   main accounts instead, set `DEMO_PASSWORD=<at least 10 characters>` in `backend/.env` **before** the reset.
 - One browser holds one session. Use a normal window, a private window and a second browser to show several
   roles side by side.
-- Optional: a Twilio WhatsApp Sandbox in `backend/.env` makes trustee alerts real; otherwise they are shown
+- Optional: a Twilio WhatsApp Sandbox in `backend/.env` makes TRUSTLINE notices real (see README → "Testing a real
+  WhatsApp message"); otherwise they are shown
   as "Simulated".
 
 | Role | Username | What to show |
@@ -72,6 +73,11 @@ paper page (the "leaked copy"). As `auditor`: Leak Investigation → New investi
 locates the questions, compares question and option order with all 500 registered copies and shows a
 **strong lead** for that centre, with the score breakdown and the "investigative leads, not proof" notice.
 Export the PDF report. Upload just one page: still traced. Upload unrelated text: "insufficient evidence".
+
+**8b. TRUSTLINE (1 min).** Command Centre → TRUSTLINE: every step above produced role-specific notices
+(setter, controller, trustees, centres, auditor) — "Simulated" unless Twilio is set up. Type `APPROVE` in "Try a
+command as yourself": it is refused, because WhatsApp can never approve a paper. As `auditor`, the Incidents tab
+shows security events.
 
 **9. Audit (1 min) — `auditor`.** Audit Logs: every step above is there; open an entry to see its details
 and hashes; "Verify again" re-hashes the whole chain.

@@ -32,6 +32,7 @@ investigate suspected leaks.
 | 8 | KAVACH AIRLOCK: signed Trustee Authorization Capsules, two-channel provisioning, offline browser vault, dual-custody release, synchronised local audit | ✅ Done |
 | 9 | Paper DNA registry and forensic leak investigation (evidence upload, OCR, ranked investigative leads, reports) | ✅ Done |
 | 10 | Integration and security audit, live Command Centre, Audit Logs page, resettable demo workspace, documentation | ✅ Done |
+| 11 | KAVACH TRUSTLINE: role-based WhatsApp notifications, signed webhooks, read-only commands, retries, Command Centre panel | ✅ Done |
 
 ## Stack
 
@@ -385,6 +386,57 @@ live on the same machine as the database, so encryption protects copies and back
   the Audit Officer.
 - **Role menus:** each role's sidebar lists only the pages its job needs; the server still enforces access.
 
+## KAVACH TRUSTLINE — WhatsApp (Phase 11)
+
+TRUSTLINE tells each role what needs its attention, by WhatsApp (Twilio WhatsApp Sandbox) and in the in-app
+inbox (bell). **WhatsApp never approves, rejects or releases anything**: trustees decide only in the signed-in
+portal, bound to the exact paper hash and approval round, and the 3-of-5 and AIRLOCK rules are unchanged.
+Messages carry codes, counts and portal links — never paper content, keys, capsules or review tokens.
+
+| Role | Messages |
+|---|---|
+| Question Setter | Submission received; questions approved; questions needing correction (with the reviewer's note) |
+| Exam Controller | Questions awaiting review; paper generated / finalised; trustee decisions and quorum (Phase 6); packages built; verification failures; all online centres verified; offline centre reconnected and synchronised; AIRLOCK release |
+| Trustee | Approval requested (Phase 6); reminders while undecided (automatic after `TRUSTLINE_REMINDER_HOURS`, or the controller's "Remind pending trustees") |
+| Centre Operator | Own package ready (online download, or AIRLOCK pre-provisioning); AIRLOCK authorization ready; verification failed; release recorded or authorization revoked |
+| Audit Officer | Security incidents: wrong-centre access, invalid package hash/signature, voided rounds, rejected AIRLOCK sync, repeated failed sign-ins, forged webhooks, WhatsApp "approval" attempts |
+| Super Admin | The same incidents, plus failed WhatsApp deliveries (in-app) |
+
+**How it works.** Notices are created from audit-log events (`services/trustline_rules.py`) inside the same
+database transaction and sent only after it commits, in the background, so a slow or failing provider never
+blocks or rolls back a KAVACH action. Temporary failures (network, 429, 5xx) are retried up to
+`TRUSTLINE_MAX_ATTEMPTS` with back-off; permanent ones (e.g. the person never joined the sandbox) are marked
+failed and reported to the Super Admin. Duplicates are prevented per event and recipient.
+
+**Inbound commands** (read-only, answered with the sender's own permissions and centre): `STATUS`,
+`MY TASKS`, `PENDING APPROVALS`, `CENTRE STATUS [centre code]`, `HELP`. The sender is recognised by the numbers
+in `backend/.env`; unknown or shared numbers get no information. Replies such as "APPROVE" are refused and
+logged as security warnings. Webhooks (`/api/trustline/webhook/inbound` and `/webhook/status`) require Twilio's
+`X-Twilio-Signature` and are switched off in mock mode; repeated deliveries of the same message or receipt
+are ignored.
+
+**Command Centre** (Super Admin, Exam Controller, Audit Officer): provider and mode, sent / delivered /
+failed / pending / simulated counts, history, pending and failed messages, incidents (Audit Officer and
+Super Admin only), webhook status, recent commands and receipts, "Try a command as yourself" (nothing is
+sent), "Send test message" and "Retry failed" (Super Admin) and "Remind pending trustees" (Exam Controller).
+
+**Modes.** Without Twilio settings everything runs on the **mock provider**: messages are stored and shown as
+"Simulated", never as sent or delivered. `TRUSTLINE_PROVIDER=meta` is only an interface stub for a future
+Meta WhatsApp Cloud API adapter and falls back to the mock provider.
+
+### Testing a real WhatsApp message (Twilio Sandbox)
+
+1. Create a free Twilio account → Messaging → Try it out → **Send a WhatsApp message**. From your phone, send
+   the shown `join <code>` message to the sandbox number (+1 415 523 8886).
+2. In `backend/.env`: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM=whatsapp:+14155238886`
+   and `TRUSTLINE_NUMBERS=admin=+91XXXXXXXXXX` (your number in international format; add more as
+   `username=number`, comma-separated). Restart the API.
+3. Sign in as `admin` → Command Centre → TRUSTLINE shows **Live · Twilio Sandbox** → **Send test message**.
+4. For replies and delivery receipts, expose the API (e.g. `ngrok http 8000`), set
+   `TRUSTLINE_PUBLIC_URL=https://<your-tunnel>` and in the Twilio sandbox settings set "When a message comes
+   in" to `https://<your-tunnel>/api/trustline/webhook/inbound` (POST). Then send `HELP` or `STATUS` from your
+   phone. Link a number to **one** account for commands; a number shared by several accounts gets no answer.
+
 ## Project layout
 
 ```
@@ -399,7 +451,8 @@ Copy `backend/.env.example` to `backend/.env` for local settings: `GEMINI_API_KE
 (`DEMO_PASSWORD`, `SESSION_HOURS`, `SESSION_COOKIE_SECURE`), `DNA_KEY_FILE` (Paper DNA key location),
 `TRUSTEE_KEY_DIR` (trustee signing keys), `PACKAGE_DIR` / `PACKAGE_KEY_FILE` / `DISTRIBUTION_KEY_FILE`
 (centre packages and their keys), `DATA_DIR` (move all data to another folder — used by the demo workspace),
-`AIRLOCK_RELEASE_LEAD_MINUTES` / `AIRLOCK_RELEASE_GRACE_MINUTES` (the capsule
+`TRUSTLINE_PROVIDER`, `TRUSTLINE_NUMBERS`, `TRUSTLINE_PUBLIC_URL`, `TRUSTLINE_WORKER_SECONDS`,
+`TRUSTLINE_MAX_ATTEMPTS`, `TRUSTLINE_REMINDER_HOURS` (Phase 11, WhatsApp), `AIRLOCK_RELEASE_LEAD_MINUTES` / `AIRLOCK_RELEASE_GRACE_MINUTES` (the capsule
 release window), `EVIDENCE_DIR` / `EVIDENCE_KEY_FILE` / `EVIDENCE_MAX_MB` / `EVIDENCE_MAX_PDF_PAGES` (leak
 evidence storage and limits) and the optional Twilio WhatsApp Sandbox settings.
 `.env` files and private keys are git-ignored and must never be committed.

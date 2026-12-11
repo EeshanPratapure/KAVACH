@@ -16,7 +16,10 @@ from models import AuditLog
 
 # Endpoints that must work without signing in. Everything else must answer 401 to a signed-out caller.
 # Logout without a session is a harmless no-op (204).
-PUBLIC = {("GET", "/api/health"), ("POST", "/api/auth/login"), ("POST", "/api/auth/logout"), ("GET", "/")}
+# Provider webhooks have no session by design; they must still refuse anything Twilio did not sign
+# (503 in mock mode, 403 with a bad signature — see test_trustline.py and the test below).
+WEBHOOKS = {("POST", "/api/trustline/webhook/inbound"), ("POST", "/api/trustline/webhook/status")}
+PUBLIC = {("GET", "/api/health"), ("POST", "/api/auth/login"), ("POST", "/api/auth/logout"), ("GET", "/")} | WEBHOOKS
 
 
 def _all_routes():
@@ -40,6 +43,12 @@ def test_every_api_route_refuses_signed_out_callers(anon, method, path):
     url = re.sub(r"\{[^}]+\}", "1", path)
     r = anon.request(method, url, json={} if method in ("POST", "PUT", "PATCH") else None)
     assert r.status_code == 401, (method, path, r.status_code)
+
+
+@pytest.mark.parametrize("method,path", sorted(WEBHOOKS))
+def test_webhooks_refuse_unsigned_callers(anon, method, path):
+    r = anon.request(method, path, data={"MessageSid": "SMx", "From": "whatsapp:+10000000000", "Body": "STATUS"})
+    assert r.status_code in (403, 503), r.status_code
 
 
 def test_responses_never_contain_private_key_material(client, auth):

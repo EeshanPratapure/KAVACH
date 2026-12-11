@@ -75,6 +75,19 @@ class Settings(BaseSettings):
     twilio_trustee_numbers: str = ""
     twilio_controller_number: str = ""  # e.g. +9198xxxxxxxx
 
+    # KAVACH TRUSTLINE (Phase 11). Provider: auto (Twilio when configured, else mock) | twilio | mock | meta
+    # ("meta" is an interface stub in this prototype and falls back to the mock provider).
+    trustline_provider: str = "auto"
+    # Any account's WhatsApp number by username: "setter01=+9198xxxxxxxx,centre.online=+9199xxxxxxxx".
+    # Also used to recognise who sent an inbound command. Trustees/controller may use the Phase 6 settings.
+    trustline_numbers: str = ""
+    # Public https address of this API that Twilio can reach (e.g. an ngrok tunnel). Needed for delivery
+    # receipts and for checking webhook signatures against the exact URL Twilio called.
+    trustline_public_url: str = ""
+    trustline_worker_seconds: int = 60  # retry + reminder loop; 0 turns it off
+    trustline_max_attempts: int = 3
+    trustline_reminder_hours: int = 12  # remind trustees who have not decided after this long
+
     @model_validator(mode="after")
     def _use_data_dir(self) -> "Settings":
         if not self.data_dir:
@@ -112,6 +125,16 @@ class Settings(BaseSettings):
                 code, number = part.split("=", 1)
                 if code.strip() and number.strip():
                     out[code.strip().upper()] = number.strip()
+        return out
+
+    @property
+    def trustline_number_map(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for part in self.trustline_numbers.split(","):
+            if "=" in part:
+                name, number = part.split("=", 1)
+                if name.strip() and number.strip():
+                    out[name.strip().lower()] = number.strip()
         return out
 
     @property
