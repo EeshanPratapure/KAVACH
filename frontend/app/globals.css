@@ -194,4 +194,12 @@
     background-image: radial-gradient(oklch(1 0 0 / 6%) 1px, transparent 1px);
     background-size: 18px 18px;
   }
+  /* Sign-in brand panel: one soft pool of light behind the custody trail. */
+  .kv-spotlight {
+    background-image: radial-gradient(
+      520px 420px at 35% 58%,
+      color-mix(in oklch, var(--primary) 8%, transparent),
+      transparent 70%
+    );
+  }
 }
