@@ -81,7 +81,7 @@ class RegistryVerifyOut(BaseModel):
 # ---------- investigations ----------
 
 class InvestigationIn(BaseModel):
-    title: str = Field(min_length=5, max_length=200)
+    title: str = Field(min_length=3, max_length=200)
     description: str = Field(default="", max_length=4000)
     exam_id: int | None = None
 

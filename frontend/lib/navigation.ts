@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 
 import { canAccess } from "./roles";
-import type { RoleCode } from "./types";
+import type { CurrentUser, RoleCode } from "./types";
 
 export type ModuleStatus = "live" | "planned";
 
@@ -174,7 +174,7 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: ScrollText,
         description: "Tamper-evident, hash-chained record of every sensitive action.",
         module: 8,
-        phase: 9,
+        phase: 10,
         status: "planned",
         capabilities: [
           "Paper creation, approvals and distribution events",
@@ -245,19 +245,58 @@ export const ALL_NAV_ITEMS: NavItem[] = [
 const matches = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
 
-/** The sidebar for one role: its workspace first, then the modules it may open. */
-export function navForRole(role: RoleCode): NavSection[] {
-  const allowed = (i: NavItem) => canAccess(role, i.href);
-  const sections: NavSection[] = [{ label: "Workspace", items: WORKSPACE_ITEMS.filter(allowed) }];
-  for (const section of NAV_SECTIONS) {
-    const items = section.items.filter(allowed);
-    if (items.length) sections.push({ label: section.label, items });
-  }
-  return sections;
+/**
+ * What each role sees in its sidebar and search: only the pages its job needs. A role may still open
+ * other pages it has read access to (e.g. from a link on its dashboard), but they aren't listed.
+ * The backend permission checks are the real control; this is about a focused menu.
+ */
+const ROLE_MENU: Record<RoleCode, { label: string; hrefs: string[] }[]> = {
+  SUPER_ADMIN: [
+    { label: "Workspace", hrefs: ["/admin"] },
+    { label: "Oversight", hrefs: ["/", "/auditor"] },
+  ],
+  EXAM_CONTROLLER: [
+    { label: "Workspace", hrefs: ["/controller", "/"] },
+    { label: "Exam lifecycle", hrefs: ["/questions", "/papers", "/approvals"] },
+    { label: "Distribution", hrefs: ["/distribution", "/offline-vault"] },
+  ],
+  QUESTION_SETTER: [{ label: "Workspace", hrefs: ["/setter", "/setter/questions"] }],
+  TRUSTEE: [{ label: "Workspace", hrefs: ["/trustee"] }],
+  CENTRE_OPERATOR: [{ label: "Workspace", hrefs: ["/centre", "/airlock"] }],
+  AUDIT_OFFICER: [
+    { label: "Workspace", hrefs: ["/auditor"] },
+    { label: "Forensics", hrefs: ["/leak-detection"] },
+    { label: "Oversight", hrefs: ["/approvals"] },
+  ],
+};
+
+/** Settings (platform health, rules, integrations) is listed only for the roles that run the platform. */
+const SETTINGS_ROLES: RoleCode[] = ["SUPER_ADMIN", "EXAM_CONTROLLER"];
+
+export function showSettings(role: RoleCode): boolean {
+  return SETTINGS_ROLES.includes(role) && canAccess(role, SETTINGS_ITEM.href);
 }
 
-export function navItemsForRole(role: RoleCode): NavItem[] {
-  return ALL_NAV_ITEMS.filter((i) => canAccess(role, i.href));
+const isOfflineCentre = (user: CurrentUser) => /\boffline$/.test(user.centre?.detail ?? "");
+
+/** The sidebar for one user: a short, role-specific menu (never a page the role can't open). */
+export function navForUser(user: CurrentUser): NavSection[] {
+  const role = user.role.code;
+  const byHref = new Map(ALL_NAV_ITEMS.map((i) => [i.href, i]));
+  const keep = (href: string) =>
+    canAccess(role, href) && (href !== "/airlock" || isOfflineCentre(user)) && byHref.has(href);
+  return ROLE_MENU[role]
+    .map((s) => ({ label: s.label, items: s.hrefs.filter(keep).map((h) => byHref.get(h)!) }))
+    .filter((s) => s.items.length > 0);
+}
+
+/** Pages offered by the command search: the menu, plus notifications and settings where they apply. */
+export function navItemsForUser(user: CurrentUser): NavItem[] {
+  const role = user.role.code;
+  const items = navForUser(user).flatMap((s) => s.items);
+  if (canAccess(role, NOTIFICATIONS_ITEM.href)) items.push(NOTIFICATIONS_ITEM);
+  if (showSettings(role)) items.push(SETTINGS_ITEM);
+  return items;
 }
 
 export function findNavItem(pathname: string): { item?: NavItem; section?: string } {

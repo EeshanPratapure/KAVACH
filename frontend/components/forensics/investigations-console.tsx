@@ -67,7 +67,11 @@ function CreateDialog({ open, exams, onClose }: { open: boolean; exams: ExamRef[
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="inv-title">Title</Label>
-            <Input id="inv-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Paper photo shared on a messaging group" maxLength={200} />
+            <Input id="inv-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Paper photo shared on a messaging group"
+              maxLength={200} aria-describedby="inv-title-hint" />
+            <p id="inv-title-hint" className={title.trim().length > 0 && title.trim().length < 3 ? "text-xs text-warning" : "text-xs text-subtle"}>
+              At least 3 characters.
+            </p>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="inv-desc">What was reported (optional)</Label>
@@ -83,7 +87,7 @@ function CreateDialog({ open, exams, onClose }: { open: boolean; exams: ExamRef[
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button disabled={busy || title.trim().length < 5} onClick={() => void create()}>
+          <Button disabled={busy || title.trim().length < 3} onClick={() => void create()}>
             {busy ? <Loader2 className="animate-spin" /> : <Plus />} Open investigation
           </Button>
         </DialogFooter>

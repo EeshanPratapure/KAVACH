@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { navItemsForRole, type NavItem } from "@/lib/navigation";
+import { navItemsForUser, type NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 import { useAuth } from "./auth";
@@ -26,16 +26,15 @@ export function CommandSearch() {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const { user } = useAuth();
-  const role = user?.role.code;
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    // Only offer pages this role may open.
-    return (role ? navItemsForRole(role) : []).map((item) => ({ item, s: score(item, q) }))
+    // Only offer the pages in this role's menu.
+    return (user ? navItemsForUser(user) : []).map((item) => ({ item, s: score(item, q) }))
       .filter((r) => r.s > 0)
       .sort((a, b) => b.s - a.s)
       .map((r) => r.item);
-  }, [query, role]);
+  }, [query, user]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

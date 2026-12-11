@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { findNavItem, SETTINGS_ITEM } from "@/lib/navigation";
+import { findNavItem, SETTINGS_ITEM, showSettings } from "@/lib/navigation";
 import { canAccess, ROLE_META } from "@/lib/roles";
 import { API_BASE_URL } from "@/services/api";
 
@@ -107,7 +107,7 @@ export function TopBar() {
               <KeyRound />
               Account &amp; password
             </DropdownMenuItem>
-            {canAccess(role, SETTINGS_ITEM.href) && (
+            {showSettings(role) && (
               <DropdownMenuItem onClick={() => router.push(SETTINGS_ITEM.href)}>
                 <Settings />
                 Settings &amp; system status

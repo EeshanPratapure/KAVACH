@@ -7,8 +7,8 @@ import { usePathname } from "next/navigation";
 
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { navForRole, SETTINGS_ITEM, type NavItem } from "@/lib/navigation";
-import { canAccess, ROLE_META } from "@/lib/roles";
+import { navForUser, SETTINGS_ITEM, showSettings, type NavItem } from "@/lib/navigation";
+import { ROLE_META } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 import { useAuth } from "./auth";
@@ -112,7 +112,7 @@ function SidebarBody({
   const { user } = useAuth();
   if (!user) return null;
   const role = user.role.code;
-  const sections = navForRole(role);
+  const sections = navForUser(user);
   const hrefs = sections.flatMap((s) => s.items.map((i) => i.href));
   return (
     <nav className="flex flex-1 flex-col gap-6 overflow-x-hidden overflow-y-auto px-3 py-4" aria-label="Modules">
@@ -143,7 +143,7 @@ function SidebarBody({
           ))}
         </div>
       ))}
-      {canAccess(role, SETTINGS_ITEM.href) && <div className="mt-auto flex flex-col gap-0.5">
+      {showSettings(role) && <div className="mt-auto flex flex-col gap-0.5">
         <NavLink
           item={SETTINGS_ITEM}
           active={isActive(pathname, SETTINGS_ITEM.href)}
