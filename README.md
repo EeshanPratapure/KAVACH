@@ -5,7 +5,18 @@ prototype that prevents paper leaks, controls distribution, supports offline cen
 investigate suspected leaks.
 
 > Hackathon prototype. Security features are implemented with standard primitives
-> (SHA-256, AES-256-GCM, Ed25519) but have **not** been audited — do not use in production.
+> (SHA-256, AES-256-GCM, Ed25519) and covered by automated tests, but have **not** been independently
+> audited — do not use in production. See [docs/SECURITY.md](docs/SECURITY.md).
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [docs/DEMO.md](docs/DEMO.md) | Step-by-step hackathon demonstration with demo accounts |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture, technology stack, paper lifecycle, code layout |
+| [docs/SECURITY.md](docs/SECURITY.md) | Security design, test evidence and known limitations |
+| [docs/API.md](docs/API.md) | Every API endpoint with the permission it checks |
+| [docs/DATABASE.md](docs/DATABASE.md) | Every table and column |
 
 ## Status
 
@@ -20,7 +31,7 @@ investigate suspected leaks.
 | 7 | Centre portal and secure online distribution: sealed AES-256-GCM packages, signed manifests, resumable verified downloads, offline transfers | ✅ Done |
 | 8 | KAVACH AIRLOCK: signed Trustee Authorization Capsules, two-channel provisioning, offline browser vault, dual-custody release, synchronised local audit | ✅ Done |
 | 9 | Paper DNA registry and forensic leak investigation (evidence upload, OCR, ranked investigative leads, reports) | ✅ Done |
-| 10 | Integration, testing, polish, demo prep | Planned |
+| 10 | Integration and security audit, live Command Centre, Audit Logs page, resettable demo workspace, documentation | ✅ Done |
 
 ## Stack
 
@@ -63,13 +74,35 @@ cd frontend; npm run dev
 Open http://localhost:3000 and sign in (see [Sign-in and roles](#sign-in-and-roles)). Use
 `localhost`, not `127.0.0.1` — the session cookie is only sent to the API on the same site.
 
-**Run the backend tests** (they use a temporary database, never `kavach.db`):
+**Run the tests** (backend tests use a temporary database and keys, never `kavach.db`):
 
 ```powershell
 cd backend; .\.venv\Scripts\Activate.ps1; python -m pytest -q
 ```
 
-**Reset the sample data** (deletes everything in the local database):
+```powershell
+cd frontend; npx tsc --noEmit; npm run lint; npm run build
+```
+
+The frontend has no unit-test suite; it is checked by the TypeScript compiler, ESLint, the production build
+and browser walkthroughs.
+
+**Demo workspace** (recommended for presentations — a separate, resettable copy that never touches
+`backend/kavach.db`):
+
+```powershell
+cd backend; .\.venv\Scripts\Activate.ps1; python -m sample_data.demo --reset
+```
+
+```powershell
+cd backend; .\.venv\Scripts\Activate.ps1; $env:DATA_DIR = "demo-data"; uvicorn main:app --reload --port 8000
+```
+
+Everything (database, keys, packages, evidence, password files) then lives in `backend/demo-data/`
+(git-ignored). Stop the API before resetting. The UI shows "demo data" in the sidebar footer and on the
+sign-in page. See [docs/DEMO.md](docs/DEMO.md).
+
+**Reset your main sample data** (deletes everything in `backend/kavach.db`):
 
 ```powershell
 cd backend; .\.venv\Scripts\Activate.ps1; python -m sample_data.seed --reset
@@ -79,10 +112,14 @@ cd backend; .\.venv\Scripts\Activate.ps1; python -m sample_data.seed --reset
 
 All data is synthetic and generated deterministically by `backend/sample_data/seed.py`:
 
-- 500 centres (400 online, 100 offline — remote locations weighted towards offline)
+- 500 **centre records** (400 online, 100 offline — remote locations weighted towards offline). They are
+  generated names, not real or connected exam sites.
 - 10 topics, 40 setters × 75 questions = 3,000 unique questions (each setter writes 25 questions in 3 topics)
 - Questions are parameterised templates with **computed correct answers** (maths, physics, chemistry,
   reasoning, computing, finance) and mixed easy / medium / hard difficulty
+- About 93% of the seeded questions are marked approved **by the seed script, not by a reviewer**, so a
+  valid 90-question paper can be generated straight away. The dashboard shows how many approved questions
+  are synthetic ("seed-approved"), and the audit log records exactly what the seed script did.
 - 5 trustees; release requires ≥ 3 distinct approvals
 - A hash-chained audit log (each entry stores the SHA-256 of the previous one)
 
@@ -112,12 +149,12 @@ All data is synthetic and generated deterministically by `backend/sample_data/se
 
 | Role | Demo account(s) | Can do |
 |---|---|---|
-| Super Admin | `admin` | Everything except generating and approving papers; accounts, permission matrix, read-only approvals |
+| Super Admin | `admin` | Everything except generating, approving papers and leak investigations; accounts, permission matrix, Audit Logs, read-only approvals |
 | Exam Controller | `controller` | Whole question bank, review, topics, setter monitor, bank readiness, **Paper Generator** (only this role), submits papers for approval |
 | Question Setter | `setter01` … `setter40` | Only their own questions: draft, edit, submit, resubmit after rejection |
 | Trustee | `trustee1` … `trustee5` | Review submitted papers and approve or reject them (signed); approval history |
 | Centre Operator | `centre.online`, `centre.offline`, `op.<centre id>`, `op2.<centre id>` | Their own centre only: download and verify its package; at offline centres, run the AIRLOCK vault as custodian A or B |
-| Audit Officer | `auditor` | Audit log, security events and approval register, read-only; the only role that runs leak investigations |
+| Audit Officer | `auditor` | Audit Logs, security events and approval register, read-only; the only role that runs leak investigations |
 
 - **Passwords are never hard-coded.** On first start the API creates the 50 demo accounts with
   random passwords and writes them to `backend/keys/demo-accounts.txt` (git-ignored). To use one
@@ -334,16 +371,19 @@ OCR quality limits what can be read; a very blurred photo gives "insufficient ev
 where the evidence questions sit in the top-ranked variants, which is part of the mapping. Evidence and registry keys
 live on the same machine as the database, so encryption protects copies and backups, not a compromised server.
 
-## Live vs demo data
+## Command Centre and Audit Logs (Phase 10)
 
-The Command Centre reads **live** figures from `GET /api/dashboard/summary` (centres, question bank,
-setters, difficulty, trustee identities). Once a paper has been submitted for approval, the current
-examination, trustee decisions and approval readiness come live from the latest approval round, and the
-header bell is the real inbox. Once packages are distributed, "Packages distributed" is live too (online
-centres verified + offline transfers recorded). Sections that depend on modules not built yet — security
-activity, alerts and connectivity (and the examination itself before any submission) — use a **demo
-scenario** from `frontend/services/demo/exam-scenario.ts`. Every such section carries a "Demo" badge
-in the UI, and each part is replaced by real data when its phase is delivered.
+- **Every Command Centre figure is read from the database** — `GET /api/dashboard/summary` (centres,
+  question bank, setters, difficulty), `GET /api/dashboard/live` (newest exam, recent audit activity,
+  failed sign-ins and security warnings in 24 h, audit-chain status, AIRLOCK vaults registered), the newest
+  approval round and the distribution status. The former demo scenario has been removed. Synthetic sample
+  data (centre records, seed-approved questions) is labelled as such. The activity feed leaves out
+  sign-ins (counted separately) and leak investigations (Audit Officer only).
+- **Audit Logs** (`/audit`, Super Admin and Audit Officer): every entry newest first, search, category
+  and severity filters, paging, each entry's details and hashes, and a re-hash of the whole chain
+  (`GET /api/audit/events`, `GET /api/audit/verify`). Details of investigation entries are shown only to
+  the Audit Officer.
+- **Role menus:** each role's sidebar lists only the pages its job needs; the server still enforces access.
 
 ## Project layout
 
@@ -358,7 +398,8 @@ Copy `backend/.env.example` to `backend/.env` for local settings: `GEMINI_API_KE
 `GEMINI_MODEL` for AI generation (free key from Google AI Studio), sign-in settings
 (`DEMO_PASSWORD`, `SESSION_HOURS`, `SESSION_COOKIE_SECURE`), `DNA_KEY_FILE` (Paper DNA key location),
 `TRUSTEE_KEY_DIR` (trustee signing keys), `PACKAGE_DIR` / `PACKAGE_KEY_FILE` / `DISTRIBUTION_KEY_FILE`
-(centre packages and their keys), `AIRLOCK_RELEASE_LEAD_MINUTES` / `AIRLOCK_RELEASE_GRACE_MINUTES` (the capsule
+(centre packages and their keys), `DATA_DIR` (move all data to another folder — used by the demo workspace),
+`AIRLOCK_RELEASE_LEAD_MINUTES` / `AIRLOCK_RELEASE_GRACE_MINUTES` (the capsule
 release window), `EVIDENCE_DIR` / `EVIDENCE_KEY_FILE` / `EVIDENCE_MAX_MB` / `EVIDENCE_MAX_PDF_PAGES` (leak
 evidence storage and limits) and the optional Twilio WhatsApp Sandbox settings.
 `.env` files and private keys are git-ignored and must never be committed.

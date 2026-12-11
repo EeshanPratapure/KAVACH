@@ -1,30 +1,24 @@
 /**
  * Command Centre data service.
  *
- * Combines LIVE figures from the FastAPI backend (/api/dashboard/summary) with the
- * clearly labelled DEMO scenario in services/demo/ for modules not built yet.
- * UI components receive one typed view model and never hard-code data.
+ * Every figure is read from the FastAPI backend: /api/dashboard/summary (bank, setters, centres),
+ * /api/dashboard/live (newest exam, audit activity, security counters), the newest approval round and the
+ * distribution status. UI components receive one typed view model and never hard-code data.
  */
 
 import type {
   ApprovalRoundInfo,
   CommandCentreData,
+  DashboardLive,
   DashboardSummary,
   DistributionExamInfo,
   ExamSession,
   ReadinessStage,
+  SecurityAlert,
   TrusteeStatus,
 } from "@/lib/types";
 
 import { api } from "./api";
-import {
-  DEMO_CONNECTIVITY,
-  DEMO_PACKAGES,
-  demoActivity,
-  demoAlerts,
-  demoExamSession,
-  demoTrusteeDecisions,
-} from "./demo/exam-scenario";
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.min(100, (part / whole) * 100) : 0);
 
@@ -32,6 +26,16 @@ const pct = (part: number, whole: number) => (whole > 0 ? Math.min(100, (part / 
 async function latestRound(): Promise<ApprovalRoundInfo | null> {
   try {
     return (await api.approvalRounds())[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The released exam with packages (Phase 7), or null. */
+async function latestDistribution(): Promise<DistributionExamInfo | null> {
+  try {
+    const exams = await api.distributionExams();
+    return exams.find((e) => e.eligible && e.counts.packaged > 0) ?? null;
   } catch {
     return null;
   }
@@ -45,51 +49,50 @@ const ROUND_TO_EXAM: Record<ApprovalRoundInfo["status"], ExamSession["status"]> 
   invalidated: "not_released",
 };
 
-function liveExam(round: ApprovalRoundInfo): ExamSession {
+/** The newest exam. Its approval round is used only if the round belongs to that exam. */
+function buildExam(live: DashboardLive, round: ApprovalRoundInfo | null): ExamSession | null {
+  const e = live.latest_exam;
+  if (!e) return null;
+  if (round && round.exam_code === e.code) {
+    return {
+      id: e.code, name: e.name, paperCode: round.paper_code, paperHash: round.package_sha256,
+      status: ROUND_TO_EXAM[round.status], examDate: e.exam_date, source: "live",
+    };
+  }
+  const status: ExamSession["status"] = !e.paper_code ? "no_paper" : e.paper_status === "draft" ? "paper_draft" : "finalised";
   return {
-    id: round.exam_code,
-    name: round.exam_name,
-    paperCode: round.paper_code,
-    paperHash: round.package_sha256,
-    status: ROUND_TO_EXAM[round.status],
-    examDate: round.exam_date,
-    source: "live",
+    id: e.code, name: e.name, paperCode: e.paper_code, paperHash: e.paper_sha256,
+    status, examDate: e.exam_date, source: "live",
   };
 }
 
 /** Live decisions from the round; only decisions whose signature verifies count as approved. */
-function liveTrustees(summary: DashboardSummary, round: ApprovalRoundInfo): TrusteeStatus[] {
+function buildTrustees(summary: DashboardSummary, round: ApprovalRoundInfo | null): TrusteeStatus[] {
+  if (!round) return summary.trustees.map((t) => ({ ...t, decision: "idle" as const, at: summary.generated_at }));
   const byCode = new Map((round.decisions ?? []).map((d) => [d.trustee.code, d]));
   return summary.trustees.map((t) => {
     const d = byCode.get(t.code);
-    if (!d) return { ...t, decision: "pending" as const, at: round.submitted_at };
+    if (!d) return { ...t, decision: round.status === "open" ? ("pending" as const) : ("idle" as const), at: round.submitted_at };
     const decision = d.decision === "reject" ? ("rejected" as const) : d.signature_valid ? ("approved" as const) : ("pending" as const);
     return { ...t, decision, at: d.decided_at };
   });
 }
 
-function buildTrustees(summary: DashboardSummary): TrusteeStatus[] {
-  const decisions = demoTrusteeDecisions();
-  return summary.trustees.map((t) => ({
-    ...t,
-    ...(decisions[t.code] ?? { decision: "pending" as const, at: new Date().toISOString() }),
-  }));
-}
-
-function buildReadiness(summary: DashboardSummary, approvalsReceived: number, approvalsRequired: number,
-  round: ApprovalRoundInfo | null, distribution: DistributionExamInfo | null) {
-  // Phase 7: delivered = online centres verified + offline transfers recorded, of the centres sitting the exam.
-  const delivered = distribution ? distribution.counts.verified + distribution.counts.transferred : 0;
+function buildReadiness(summary: DashboardSummary, live: DashboardLive, exam: ExamSession | null,
+  received: number, required: number, round: ApprovalRoundInfo | null, distribution: DistributionExamInfo | null) {
   const q = summary.questions;
   const quotaTotal = summary.setters.reduce((sum, s) => sum + s.quota, 0);
   const submitted = summary.setters.reduce((sum, s) => sum + Math.min(s.submitted, s.quota), 0);
   const settersComplete = summary.setters.filter((s) => s.submitted >= s.quota).length;
+  const delivered = distribution ? distribution.counts.verified + distribution.counts.transferred : 0;
+  const assembled = !exam || exam.status === "no_paper" ? 0 : exam.status === "paper_draft" ? 50 : 100;
 
   const stages: ReadinessStage[] = [
     {
       label: "Question bank approved",
       percent: pct(q.approved, q.target),
-      detail: `${q.approved.toLocaleString("en-IN")} of ${q.target.toLocaleString("en-IN")} approved`,
+      detail: `${q.approved.toLocaleString("en-IN")} of ${q.target.toLocaleString("en-IN")} approved` +
+        (q.sample_approved ? ` (${q.sample_approved.toLocaleString("en-IN")} synthetic sample)` : ""),
       source: "live",
     },
     {
@@ -100,66 +103,114 @@ function buildReadiness(summary: DashboardSummary, approvalsReceived: number, ap
     },
     {
       label: "Paper assembled",
-      percent: 100,
-      detail: round ? `${round.paper_code} finalised with ${round.centres} centre variants` : "KVP-2026-001 passed rule validation",
-      source: round ? "live" : "demo",
+      percent: assembled,
+      detail: !exam ? "No examination created yet"
+        : exam.status === "no_paper" ? `${exam.id}: no paper generated yet`
+        : exam.status === "paper_draft" ? `${exam.paperCode} generated, not finalised`
+        : `${exam.paperCode} finalised`,
+      source: "live",
     },
     {
       label: "Trustee approvals",
-      percent: pct(approvalsReceived, approvalsRequired),
-      detail: `${approvalsReceived} of ${approvalsRequired} required approvals`,
-      source: round ? "live" : "demo",
+      percent: round ? pct(received, required) : 0,
+      detail: round ? `${received} of ${required} required approvals` : "No paper submitted for approval",
+      source: "live",
     },
     {
       label: "Packages distributed",
-      percent: distribution ? pct(delivered, distribution.counts.assigned) : pct(DEMO_PACKAGES.prepared, DEMO_PACKAGES.total),
+      percent: distribution ? pct(delivered, distribution.counts.assigned) : 0,
       detail: distribution
         ? `${delivered} of ${distribution.counts.assigned} centres verified or transferred`
-        : `${DEMO_PACKAGES.prepared} of ${DEMO_PACKAGES.total} centre packages`,
-      source: distribution ? "live" : "demo",
+        : "No packages built yet",
+      source: "live",
     },
     {
-      label: "Centres reachable",
-      percent: pct(DEMO_CONNECTIVITY.reachable, DEMO_CONNECTIVITY.total),
-      detail: `${DEMO_CONNECTIVITY.reachable} of ${DEMO_CONNECTIVITY.total} reporting`,
-      source: "demo",
+      label: "Offline vaults registered",
+      percent: pct(live.vaults_registered, live.offline_centres),
+      detail: `${live.vaults_registered} of ${live.offline_centres} offline centres have an AIRLOCK vault`,
+      source: "live",
     },
   ];
   const overall = stages.reduce((sum, s) => sum + s.percent, 0) / stages.length;
   return { overall, stages };
 }
 
-/** The released exam with packages (Phase 7), or null — the stage then stays on demo data. */
-async function latestDistribution(): Promise<DistributionExamInfo | null> {
-  try {
-    const exams = await api.distributionExams();
-    return exams.find((e) => e.eligible && e.counts.packaged > 0) ?? null;
-  } catch {
-    return null;
-  }
+function buildAlerts(live: DashboardLive, round: ApprovalRoundInfo | null, received: number, required: number,
+  distribution: DistributionExamInfo | null): SecurityAlert[] {
+  const missing = Math.max(0, required - received);
+  const open = round?.status === "open";
+  const failed = distribution?.counts.failed ?? 0;
+  const waiting = distribution ? distribution.counts.assigned - distribution.counts.verified - distribution.counts.transferred : 0;
+  const security = live.failed_logins_24h + live.security_warnings_24h;
+  return [
+    {
+      id: "pending_approvals",
+      label: "Pending trustee approvals",
+      value: open ? `${missing} needed` : "None open",
+      detail: open ? `${round.paper_code}: ${received} of ${required} signed approvals` : "No approval round is open",
+      severity: open && missing > 0 ? "warning" : "ok",
+      href: "/approvals",
+    },
+    {
+      id: "unverified_packages",
+      label: "Centre packages",
+      value: distribution ? `${failed} failed` : "—",
+      detail: distribution ? `${waiting} of ${distribution.counts.assigned} not yet verified or transferred` : "Nothing distributed yet",
+      severity: failed > 0 ? "critical" : waiting > 0 ? "warning" : "ok",
+      href: "/distribution",
+    },
+    {
+      id: "security_events",
+      label: "Security events (24 h)",
+      value: String(security),
+      detail: `${live.failed_logins_24h} failed sign-in${live.failed_logins_24h === 1 ? "" : "s"} · ${live.security_warnings_24h} warning${live.security_warnings_24h === 1 ? "" : "s"}`,
+      severity: live.security_warnings_24h > 0 || live.failed_logins_24h >= 5 ? "warning" : "ok",
+      href: "/audit",
+    },
+    {
+      id: "audit_chain",
+      label: "Audit hash chain",
+      value: live.chain_intact ? "Intact" : "Broken",
+      detail: `${live.chain_checked.toLocaleString("en-IN")} entries re-hashed just now`,
+      severity: live.chain_intact ? "ok" : "critical",
+      href: "/audit",
+    },
+  ];
 }
 
 export async function getCommandCentre(): Promise<CommandCentreData> {
-  const [summary, round, distribution] = await Promise.all([api.dashboard(), latestRound(), latestDistribution()]);
-  const trustees = round ? liveTrustees(summary, round) : buildTrustees(summary);
+  const [summary, live, round, distribution] = await Promise.all([
+    api.dashboard(), api.dashboardLive(), latestRound(), latestDistribution(),
+  ]);
+  const exam = buildExam(live, round);
+  // Approvals shown only for the round of the newest exam.
+  const examRound = round && exam && round.exam_code === exam.id ? round : null;
+  const trustees = buildTrustees(summary, examRound);
   const required = summary.rules.min_trustee_approvals;
   const received = trustees.filter((t) => t.decision === "approved").length;
-  const approvals = {
-    received,
-    required,
-    total: trustees.length,
-    pending: trustees.filter((t) => t.decision === "pending").length,
-    source: round ? ("live" as const) : ("demo" as const),
-  };
 
   return {
     summary,
-    exam: round ? liveExam(round) : demoExamSession(),
+    exam,
     trustees,
-    approvals,
-    activity: demoActivity(),
-    alerts: demoAlerts(Math.max(0, required - received), round?.paper_code),
-    readiness: buildReadiness(summary, received, required, round, distribution),
+    approvals: {
+      received,
+      required,
+      total: trustees.length,
+      pending: trustees.filter((t) => t.decision === "pending").length,
+      source: "live",
+    },
+    activity: live.activity.map((e) => ({
+      id: String(e.id),
+      kind: e.category as CommandCentreData["activity"][number]["kind"],
+      title: e.action,
+      detail: e.target,
+      actor: e.actor,
+      at: e.timestamp,
+      hash: e.entry_hash,
+      severity: e.severity === "critical" ? "critical" : e.severity === "warning" ? "warning" : "info",
+    })),
+    alerts: buildAlerts(live, examRound, received, required, distribution),
+    readiness: buildReadiness(summary, live, exam, received, required, examRound, distribution),
   };
 }
-

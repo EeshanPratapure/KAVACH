@@ -1,6 +1,6 @@
 "use client";
 
-import { FileStack, FingerprintPattern, HardDriveDownload, PackageCheck, ShieldCheck, SearchCheck } from "lucide-react";
+import { FileQuestion, FileStack, HardDriveDownload, PackageCheck, ScrollText, Settings2, ShieldCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { HashDisplay } from "@/components/kavach/hash-display";
@@ -11,25 +11,32 @@ import type { ActivityEvent, ActivityKind } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const KIND_ICON: Record<ActivityKind, LucideIcon> = {
-  paper_generated: FileStack,
-  approval_received: ShieldCheck,
-  hash_verified: SearchCheck,
-  package_prepared: PackageCheck,
-  offline_access: HardDriveDownload,
-  investigation_opened: FingerprintPattern,
+  system: Settings2,
+  question: FileQuestion,
+  paper: FileStack,
+  approval: ShieldCheck,
+  distribution: PackageCheck,
+  offline: HardDriveDownload,
+  airlock: HardDriveDownload,
 };
 
 export function ActivityTimeline({ events }: { events: ActivityEvent[] }) {
   return (
     <SectionCard
       title="Security activity"
-      description="Most recent events first"
+      description="Latest entries from the hash-chained audit log (sign-ins are counted under Security monitoring)"
       className="h-full"
-      action={<SourceBadge source="demo" compact note="Sample events. The real hash-chained audit log arrives with the Audit Logs module." />}
+      action={<SourceBadge source="live" compact note="Read from the audit log." />}
     >
+      {events.length === 0 && (
+        <div className="flex flex-col items-center gap-2 py-8 text-center text-xs text-subtle">
+          <ScrollText className="size-5" />
+          No activity recorded yet.
+        </div>
+      )}
       <ol className="relative flex flex-col">
         {events.map((e, i) => {
-          const Icon = KIND_ICON[e.kind];
+          const Icon = KIND_ICON[e.kind] ?? ScrollText;
           const last = i === events.length - 1;
           return (
             <li key={e.id} className="relative flex gap-3.5 pb-5 last:pb-0">

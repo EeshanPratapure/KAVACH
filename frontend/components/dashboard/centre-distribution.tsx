@@ -28,7 +28,7 @@ export function CentreDistribution({ centres }: { centres: DashboardSummary["cen
   return (
     <SectionCard
       title="Centre distribution"
-      description="Online and offline centres, nationally and by region"
+      description="Registered centre records by region (synthetic sample data, not live sites)"
       className="h-full"
       action={<SourceBadge source="live" />}
     >

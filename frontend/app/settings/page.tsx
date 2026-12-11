@@ -17,7 +17,7 @@ export default function SettingsPage() {
         icon={Settings}
         eyebrow="Platform"
         title="Settings"
-        description="Platform health, examination rules and integrations. Settings are read-only until the modules that use them are built."
+        description="Platform health, examination rules and integrations. Read-only here: settings come from backend/.env and take effect when the API restarts."
         actions={<StatusBadge>Read-only</StatusBadge>}
       />
       <SystemStatus />

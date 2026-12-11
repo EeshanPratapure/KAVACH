@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Clock3, X } from "lucide-react";
+import { Check, Clock3, Minus, X } from "lucide-react";
 import Link from "next/link";
 
 import { HashDisplay } from "@/components/kavach/hash-display";
@@ -16,6 +16,7 @@ const DECISION: Record<TrusteeDecision, { label: string; tone: Tone; icon: typeo
   approved: { label: "Approved", tone: "success", icon: Check, verb: "Approved" },
   pending: { label: "Awaiting decision", tone: "warning", icon: Clock3, verb: "Notified" },
   rejected: { label: "Rejected", tone: "danger", icon: X, verb: "Rejected" },
+  idle: { label: "No decision", tone: "neutral", icon: Minus, verb: "" },
 };
 
 export function TrusteeApprovals({
@@ -25,23 +26,16 @@ export function TrusteeApprovals({
 }: {
   trustees: CommandCentreData["trustees"];
   approvals: CommandCentreData["approvals"];
-  exam: ExamSession;
+  exam: ExamSession | null;
 }) {
   const remaining = Math.max(0, approvals.required - approvals.received);
+  const inRound = trustees.some((t) => t.decision !== "idle");
 
   return (
     <SectionCard
       title="Trustee approvals"
-      description={`${exam.paperCode} · release requires ${approvals.required} of ${approvals.total} distinct trustees`}
-      action={
-        <SourceBadge
-          source={approvals.source}
-          compact
-          note={approvals.source === "live"
-            ? "Live decisions from the latest approval round."
-            : "Trustee names are live; decisions are sample data until a paper is submitted for approval."}
-        />
-      }
+      description={`${inRound && exam?.paperCode ? `${exam.paperCode} · ` : ""}release requires ${approvals.required} of ${approvals.total} distinct trustees`}
+      action={<SourceBadge source="live" compact note="Signed decisions from the newest examination's approval round." />}
     >
       <div className="flex flex-col gap-6">
         {/* Approval progress: one slot per required approval */}
@@ -57,15 +51,19 @@ export function TrusteeApprovals({
               ))}
             </div>
             <span className="text-xs text-subtle">
-              {remaining > 0
-                ? `${remaining} more approval${remaining > 1 ? "s" : ""} needed · ${approvals.pending} trustees pending`
-                : "Threshold met — paper can be released"}
+              {!inRound
+                ? "No paper has been submitted for trustee approval"
+                : remaining > 0
+                  ? `${remaining} more approval${remaining > 1 ? "s" : ""} needed · ${approvals.pending} trustees pending`
+                  : "Threshold met — paper can be released"}
             </span>
           </div>
-          <div className="flex flex-col gap-1.5 sm:items-end">
-            <span className="text-[11px] text-subtle">Approvals are bound to this {approvals.source === "live" ? "package " : ""}hash</span>
-            <HashDisplay label="SHA-256" value={exam.paperHash} head={8} tail={6} />
-          </div>
+          {inRound && exam?.paperHash && (
+            <div className="flex flex-col gap-1.5 sm:items-end">
+              <span className="text-[11px] text-subtle">Approvals are bound to this package hash</span>
+              <HashDisplay label="SHA-256" value={exam.paperHash} head={8} tail={6} />
+            </div>
+          )}
         </div>
 
         <Stagger className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" stagger={0.04}>
@@ -102,9 +100,11 @@ export function TrusteeApprovals({
                     <StatusBadge tone={d.tone} className="h-5 px-2 text-[11px]">
                       {d.label}
                     </StatusBadge>
-                    <span className="text-[11px] text-subtle">
-                      {d.verb} {relativeTime(t.at)}
-                    </span>
+                    {d.verb && (
+                      <span className="text-[11px] text-subtle">
+                        {d.verb} {relativeTime(t.at)}
+                      </span>
+                    )}
                   </div>
                 </Link>
               </StaggerItem>

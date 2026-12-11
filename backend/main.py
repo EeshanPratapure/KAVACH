@@ -11,8 +11,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from config import settings
-from routes import (airlock, approvals, auth, catalog, dashboard, distribution, forensics, notifications, papers,
-                    portals, questions, system)
+from routes import (airlock, approvals, audit, auth, catalog, dashboard, distribution, forensics, notifications,
+                    papers, portals, questions, system)
 from sample_data.seed import seed
 
 
@@ -49,6 +49,7 @@ app.include_router(distribution.router)
 app.include_router(distribution.centre_router)
 app.include_router(airlock.router)
 app.include_router(forensics.router)
+app.include_router(audit.router)
 
 
 @app.get("/", include_in_schema=False)

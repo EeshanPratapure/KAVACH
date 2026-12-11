@@ -12,12 +12,13 @@ import { formatDate, formatTime, relativeTime } from "@/lib/format";
 import type { ExamSession } from "@/lib/types";
 
 const EXAM_STATUS: Record<ExamSession["status"], { label: string; tone: Tone }> = {
+  no_paper: { label: "No paper generated", tone: "neutral" },
+  paper_draft: { label: "Paper draft", tone: "neutral" },
+  finalised: { label: "Paper finalised", tone: "primary" },
   awaiting_approval: { label: "Awaiting trustee approval", tone: "warning" },
   approved: { label: "Approved for release", tone: "success" },
   rejected: { label: "Rejected by a trustee", tone: "danger" },
   not_released: { label: "Approval withdrawn or voided", tone: "neutral" },
-  distributing: { label: "Distributing packages", tone: "primary" },
-  live: { label: "Examination live", tone: "success" },
 };
 
 /** Uses the data's fetch time (client-side), so the prerendered shell stays deterministic. */
@@ -28,13 +29,15 @@ function greeting(iso?: string) {
 }
 
 interface DashboardHeroProps {
-  exam?: ExamSession;
+  /** undefined while loading; null when no examination exists. */
+  exam?: ExamSession | null;
+  roleLabel?: string;
   updatedAt?: string;
   refreshing: boolean;
   onRefresh: () => void;
 }
 
-export function DashboardHero({ exam, updatedAt, refreshing, onRefresh }: DashboardHeroProps) {
+export function DashboardHero({ exam, roleLabel, updatedAt, refreshing, onRefresh }: DashboardHeroProps) {
   const status = exam ? EXAM_STATUS[exam.status] : undefined;
 
   return (
@@ -49,7 +52,7 @@ export function DashboardHero({ exam, updatedAt, refreshing, onRefresh }: Dashbo
           {updatedAt && <span className="text-subtle/80">· updated {formatTime(updatedAt)}</span>}
         </div>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
-          {greeting(updatedAt)}, Exam Controller
+          {greeting(updatedAt)}{roleLabel ? `, ${roleLabel}` : ""}
         </h1>
         <p className="mt-1.5 max-w-xl text-sm text-pretty text-muted-foreground">
           Security posture of the national examination network — question bank, approvals, distribution and alerts in
@@ -58,7 +61,12 @@ export function DashboardHero({ exam, updatedAt, refreshing, onRefresh }: Dashbo
       </div>
 
       <div className="flex w-full flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-border sm:flex-row sm:items-center sm:gap-5 xl:w-auto">
-        {!exam || !status ? (
+        {exam === null ? (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-medium tracking-wide text-subtle uppercase">Current examination</span>
+            <span className="text-sm text-muted-foreground">No examination has been created yet.</span>
+          </div>
+        ) : !exam || !status ? (
           <div className="flex flex-col gap-2">
             <Skeleton className="h-3.5 w-28 bg-white/[0.05]" />
             <Skeleton className="h-5 w-48 bg-white/[0.06]" />
@@ -68,7 +76,7 @@ export function DashboardHero({ exam, updatedAt, refreshing, onRefresh }: Dashbo
             <div className="flex min-w-0 flex-col gap-1.5">
               <div className="flex items-center gap-2 text-[11px] font-medium tracking-wide text-subtle uppercase">
                 Current examination
-                <SourceBadge source={exam.source} compact note="Sample examination until a paper is submitted for trustee approval." />
+                <SourceBadge source={exam.source} compact note="The newest examination in the database." />
               </div>
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                 <span className="font-mono text-[15px] font-medium text-foreground">{exam.id}</span>
@@ -86,7 +94,9 @@ export function DashboardHero({ exam, updatedAt, refreshing, onRefresh }: Dashbo
             </div>
             <div className="hidden h-12 w-px bg-border sm:block" />
             <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
-              <HashDisplay label={exam.paperCode} value={exam.paperHash} head={6} tail={4} />
+              {exam.paperCode && exam.paperHash
+                ? <HashDisplay label={exam.paperCode} value={exam.paperHash} head={6} tail={4} />
+                : <span className="text-xs text-subtle">{exam.paperCode ?? "No paper"} · no hash until finalised</span>}
               <Button variant="outline" size="sm" onClick={onRefresh} disabled={refreshing} className="sm:w-full">
                 <RotateCw className={refreshing ? "animate-spin" : undefined} />
                 Refresh

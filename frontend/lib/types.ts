@@ -7,6 +7,8 @@ export interface HealthResponse {
   database: "connected" | "error";
   time: string;
   audit_chain_intact: boolean;
+  /** The API runs on the resettable demo workspace (backend/demo-data). */
+  demo_workspace: boolean;
 }
 
 export interface AuditEntry {
@@ -74,6 +76,8 @@ export interface DashboardSummary {
     approved: number;
     pending: number;
     rejected: number;
+    /** Approved questions created by the synthetic seed script (approved without a human review). */
+    sample_approved: number;
     by_difficulty: Record<"easy" | "medium" | "hard", number>;
     by_topic: TopicProgress[];
   };
@@ -83,22 +87,44 @@ export interface DashboardSummary {
   rules: Record<string, number>;
 }
 
-/* ---------- Command Centre view model (live + clearly labelled demo data) ---------- */
+/* ---------- /api/dashboard/live (Phase 10) ---------- */
 
-/** Where a piece of dashboard data comes from. "demo" = sample data until its module is built. */
+export interface DashboardLive {
+  latest_exam: {
+    code: string;
+    name: string;
+    exam_date: string;
+    paper_code: string | null;
+    paper_status: string | null;
+    paper_sha256: string | null;
+  } | null;
+  activity: AuditEvent[];
+  failed_logins_24h: number;
+  security_warnings_24h: number;
+  chain_intact: boolean;
+  chain_checked: number;
+  offline_centres: number;
+  vaults_registered: number;
+}
+
+/* ---------- Command Centre view model (all read from the database) ---------- */
+
+/** Where a piece of data comes from. Every Command Centre figure is "live" since Phase 10; "demo" remains for
+ *  the SourceBadge component. */
 export type DataSource = "live" | "demo";
 
 export interface ExamSession {
   id: string;
   name: string;
-  paperCode: string;
-  paperHash: string;
-  status: "awaiting_approval" | "approved" | "rejected" | "not_released" | "distributing" | "live";
+  paperCode: string | null;
+  paperHash: string | null;
+  status: "no_paper" | "paper_draft" | "finalised" | "awaiting_approval" | "approved" | "rejected" | "not_released";
   examDate: string;
   source: DataSource;
 }
 
-export type TrusteeDecision = "approved" | "pending" | "rejected";
+/** "idle" = no approval round is open, so nothing has been asked of this trustee. */
+export type TrusteeDecision = "approved" | "pending" | "rejected" | "idle";
 
 export interface TrusteeStatus extends TrusteeIdentity {
   decision: TrusteeDecision;
@@ -106,13 +132,8 @@ export interface TrusteeStatus extends TrusteeIdentity {
   at: string;
 }
 
-export type ActivityKind =
-  | "paper_generated"
-  | "approval_received"
-  | "hash_verified"
-  | "package_prepared"
-  | "offline_access"
-  | "investigation_opened";
+/** The audit-log category of an activity item. */
+export type ActivityKind = "system" | "question" | "paper" | "approval" | "distribution" | "offline" | "airlock";
 
 export interface ActivityEvent {
   id: string;
@@ -128,7 +149,7 @@ export interface ActivityEvent {
 export type AlertSeverity = "ok" | "warning" | "critical";
 
 export interface SecurityAlert {
-  id: "pending_approvals" | "unverified_packages" | "suspicious_uploads" | "centre_connectivity";
+  id: "pending_approvals" | "unverified_packages" | "security_events" | "audit_chain";
   label: string;
   value: string;
   detail: string;
@@ -146,7 +167,8 @@ export interface ReadinessStage {
 
 export interface CommandCentreData {
   summary: DashboardSummary;
-  exam: ExamSession;
+  /** The newest examination, or null when none has been created. */
+  exam: ExamSession | null;
   trustees: TrusteeStatus[];
   approvals: { received: number; required: number; total: number; pending: number; source: DataSource };
   activity: ActivityEvent[];
@@ -1220,4 +1242,27 @@ export interface ForensicsOverviewInfo {
   registry: RegistryRecord[];
   exams: ExamRef[];
   limits: { max_mb: number; max_pdf_pages: number; types: string[]; ocr: string; disclaimer: string };
+}
+
+/* ---------- /api/audit (Phase 10: Audit Logs page) ---------- */
+
+export interface AuditEntry extends AuditEvent {
+  details: Record<string, unknown>;
+  /** True when the entry has details this role may not read (leak investigations). */
+  details_hidden: boolean;
+  prev_hash: string;
+}
+
+export interface AuditPage {
+  items: AuditEntry[];
+  total: number;
+  has_more: boolean;
+  categories: string[];
+}
+
+export interface AuditChain {
+  intact: boolean;
+  checked: number;
+  total: number;
+  broken_at_id: number | null;
 }

@@ -4,6 +4,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from schemas.system import UtcDatetime
+
 
 class RegionCentres(BaseModel):
     region: str
@@ -37,6 +39,8 @@ class QuestionSummary(BaseModel):
     approved: int
     pending: int
     rejected: int
+    # Approved questions that came from the synthetic seed script (marked approved without a human review).
+    sample_approved: int = 0
     by_difficulty: dict[str, int]
     by_topic: list[TopicProgress]
 
@@ -66,3 +70,36 @@ class DashboardSummary(BaseModel):
     trustees: list[TrusteeIdentity]
     papers: int
     rules: dict[str, int]
+
+
+# ---------- Command Centre live feed (Phase 10) ----------
+
+class LatestExam(BaseModel):
+    code: str
+    name: str
+    exam_date: UtcDatetime
+    paper_code: str | None
+    paper_status: str | None
+    paper_sha256: str | None
+
+
+class ActivityItem(BaseModel):
+    id: int
+    timestamp: UtcDatetime
+    category: str
+    action: str
+    actor: str
+    target: str
+    severity: str
+    entry_hash: str
+
+
+class DashboardLive(BaseModel):
+    latest_exam: LatestExam | None
+    activity: list[ActivityItem]
+    failed_logins_24h: int
+    security_warnings_24h: int
+    chain_intact: bool
+    chain_checked: int
+    offline_centres: int
+    vaults_registered: int

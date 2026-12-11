@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -12,6 +13,10 @@ class Settings(BaseSettings):
 
     app_name: str = "KAVACH API"
     app_version: str = "0.1.0"
+    # Optional separate data folder (Phase 10). When set, the database, keys, packages and evidence all live
+    # inside it instead of backend/ — used by the resettable demo workspace (python -m sample_data.demo).
+    # Any path set explicitly below still wins.
+    data_dir: str = ""
     database_url: str = f"sqlite:///{(BASE_DIR / 'kavach.db').as_posix()}"
     # Comma-separated list of allowed frontend origins.
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
@@ -69,6 +74,31 @@ class Settings(BaseSettings):
     # Recipients who joined the sandbox: "T-1=+9198xxxxxxxx,T-2=+9199xxxxxxxx".
     twilio_trustee_numbers: str = ""
     twilio_controller_number: str = ""  # e.g. +9198xxxxxxxx
+
+    @model_validator(mode="after")
+    def _use_data_dir(self) -> "Settings":
+        if not self.data_dir:
+            return self
+        root = Path(self.data_dir).resolve()
+        defaults = {
+            "database_url": f"sqlite:///{(root / 'kavach.db').as_posix()}",
+            "dna_key_file": str(root / "keys" / "paper-dna.key"),
+            "trustee_key_dir": str(root / "keys" / "trustees"),
+            "package_dir": str(root / "packages"),
+            "package_key_file": str(root / "keys" / "package-master.key"),
+            "distribution_key_file": str(root / "keys" / "distribution.ed25519"),
+            "evidence_dir": str(root / "evidence"),
+            "evidence_key_file": str(root / "keys" / "evidence.key"),
+        }
+        for name, value in defaults.items():
+            if name not in self.model_fields_set:
+                setattr(self, name, value)
+        return self
+
+    @property
+    def keys_dir(self) -> Path:
+        """Folder for git-ignored key and password files."""
+        return (Path(self.data_dir).resolve() if self.data_dir else BASE_DIR) / "keys"
 
     @property
     def twilio_configured(self) -> bool:

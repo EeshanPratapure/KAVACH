@@ -24,7 +24,7 @@ export function MetricCards({ summary, loading }: { summary?: DashboardSummary; 
           icon={Building2}
           loading={loading}
           value={c?.total}
-          hint="Registered nationwide"
+          hint="Sample centre records — not live sites"
           footer={
             c && (
               <div className="flex h-1.5 gap-0.5" role="img" aria-label={`${c.online} online, ${c.offline} offline`}>
@@ -61,7 +61,9 @@ export function MetricCards({ summary, loading }: { summary?: DashboardSummary; 
           icon={Library}
           loading={loading}
           value={q?.target}
-          hint={q && `${formatNumber(q.total)} received · ${formatNumber(q.approved)} approved`}
+          hint={q && (q.sample_approved
+            ? `${formatNumber(q.approved)} approved · ${formatNumber(q.sample_approved)} synthetic, seed-approved`
+            : `${formatNumber(q.total)} received · ${formatNumber(q.approved)} approved`)}
           footer={q && <Meter percent={(q.approved / q.target) * 100} />}
         />
       </StaggerItem>

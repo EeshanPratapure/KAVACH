@@ -10,14 +10,12 @@ import type { CommandCentreData } from "@/lib/types";
 import { Meter } from "./chart-kit";
 
 export function ReadinessCard({ readiness }: { readiness: CommandCentreData["readiness"] }) {
-  const live = readiness.stages.filter((s) => s.source === "live").length;
-  const demo = readiness.stages.length - live;
 
   return (
     <SectionCard
       title="Examination readiness"
       description="Progress through each stage before the paper can be released"
-      action={<SourceBadge source="demo" compact note={`${demo} of ${readiness.stages.length} stages use demo data until their modules are built.`} />}
+      action={<SourceBadge source="live" compact note="Every stage is read from the database." />}
     >
       <div className="flex flex-col gap-6 md:flex-row md:items-center md:gap-8">
         <div className="flex items-center gap-5 md:w-52 md:shrink-0 md:flex-col md:items-start md:gap-3">
@@ -44,7 +42,7 @@ export function ReadinessCard({ readiness }: { readiness: CommandCentreData["rea
             </div>
           </div>
           <p className="text-xs text-pretty text-subtle">
-            Average of {readiness.stages.length} stages: {live} read live from the database, {demo} from the demo scenario.
+            Average of {readiness.stages.length} stages, each read from the database.
           </p>
         </div>
 
@@ -55,7 +53,6 @@ export function ReadinessCard({ readiness }: { readiness: CommandCentreData["rea
                 <span className="flex min-w-0 items-center gap-2 text-foreground">
                   {s.percent >= 100 && <CheckCircle2 className="size-3.5 shrink-0 text-success" aria-label="Complete" />}
                   <span className="truncate">{s.label}</span>
-                  <SourceBadge source={s.source} compact className="h-4 px-1.5 text-[10px]" />
                 </span>
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">{Math.round(s.percent)}%</span>
               </div>

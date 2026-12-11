@@ -3,9 +3,11 @@
 import { useState } from "react";
 
 import { ApiErrorState } from "@/components/kavach/api-error";
+import { useUser } from "@/components/kavach/auth";
 import { FadeIn } from "@/components/kavach/motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
+import { canAccess, ROLE_META } from "@/lib/roles";
 import { getCommandCentre } from "@/services/dashboard";
 
 import { ActivityTimeline } from "./activity-timeline";
@@ -33,6 +35,10 @@ function PanelSkeleton({ className }: { className?: string }) {
 export function CommandCentre() {
   const { data, error, loading, refresh } = useApi(getCommandCentre, { refreshInterval: 60_000 });
   const [refreshing, setRefreshing] = useState(false);
+  const user = useUser();
+  const role = user?.role.code;
+  const roleLabel = role ? ROLE_META[role].label : undefined;
+  const canOpen = (href: string) => (role ? canAccess(role, href) : false);
 
   async function onRefresh() {
     setRefreshing(true);
@@ -43,7 +49,7 @@ export function CommandCentre() {
   if (error && !data) {
     return (
       <div className="flex flex-col gap-8">
-        <DashboardHero refreshing={false} onRefresh={onRefresh} />
+        <DashboardHero roleLabel={roleLabel} refreshing={false} onRefresh={onRefresh} />
         <ApiErrorState error={error} onRetry={onRefresh} />
       </div>
     );
@@ -52,7 +58,7 @@ export function CommandCentre() {
   return (
     // While refreshing, keep the previous render (dimmed) instead of flashing skeletons.
     <div className={`flex flex-col gap-6 transition-opacity duration-300 ${refreshing ? "opacity-70" : ""}`}>
-      <DashboardHero exam={data?.exam} updatedAt={data?.summary.generated_at} refreshing={refreshing} onRefresh={onRefresh} />
+      <DashboardHero exam={data?.exam} roleLabel={roleLabel} updatedAt={data?.summary.generated_at} refreshing={refreshing} onRefresh={onRefresh} />
 
       <MetricCards summary={data?.summary} loading={loading} />
 
@@ -73,7 +79,7 @@ export function CommandCentre() {
               <QuestionBankChart questions={data.summary.questions} />
             </FadeIn>
             <FadeIn delay={0.15} className="flex min-w-0 flex-col gap-4">
-              <SecurityAlerts alerts={data.alerts} />
+              <SecurityAlerts alerts={data.alerts} canOpen={canOpen} />
               <div className="flex-1">
                 <ActivityTimeline events={data.activity} />
               </div>

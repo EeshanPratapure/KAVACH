@@ -10,8 +10,10 @@ import { KavachMark, KavachWordmark } from "@/components/kavach/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useApi } from "@/hooks/use-api";
 import { canAccess, ROLE_META, safeNext } from "@/lib/roles";
 import type { CurrentUser, RoleCode } from "@/lib/types";
+import { api } from "@/services/api";
 import { cn } from "@/lib/utils";
 
 /** One demo username per role. Passwords are never shown here — they live in a git-ignored file. */
@@ -38,6 +40,7 @@ function destination(user: CurrentUser): string {
 export function LoginScreen() {
   const router = useRouter();
   const { status, user, expired, signIn } = useAuth();
+  const demo = useApi(api.health).data?.demo_workspace ?? false;
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -208,8 +211,12 @@ export function LoginScreen() {
               })}
             </div>
             <p className="text-xs leading-relaxed text-subtle">
+              {demo && <span className="mb-1 block font-medium text-warning">Demo workspace — synthetic sample data.</span>}
               Passwords are generated on the first start and saved only on this computer in{" "}
-              <code className="font-mono text-muted-foreground">backend/keys/demo-accounts.txt</code> (git-ignored).
+              <code className="font-mono text-muted-foreground">
+                {demo ? "backend/demo-data/keys/demo-accounts.txt" : "backend/keys/demo-accounts.txt"}
+              </code>{" "}
+              (git-ignored).
             </p>
           </div>
         </motion.div>

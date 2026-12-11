@@ -7,10 +7,13 @@ import type {
   AiStatus,
   ApprovalRoundInfo,
   ApprovalStatusInfo,
+  AuditChain,
   AuditOverview,
+  AuditPage,
   CentreOverview,
   CentrePackageInfo,
   CentrePackagesInfo,
+  DashboardLive,
   DashboardSummary,
   Decision,
   DecisionResultInfo,
@@ -185,6 +188,10 @@ export const api = {
   readiness: () => apiFetch<Readiness>("/api/controller/readiness"),
   accessOverview: () => apiFetch<AccessOverview>("/api/admin/access"),
   auditOverview: () => apiFetch<AuditOverview>("/api/audit/overview"),
+  // Phase 10: Audit Logs page (Super Admin + Audit Officer)
+  auditEvents: (params: { category?: string; severity?: string; q?: string; before_id?: number; limit?: number }) =>
+    apiFetch<AuditPage>(`/api/audit/events${toQuery(params)}`),
+  verifyAuditChain: () => apiFetch<AuditChain>("/api/audit/verify"),
   trusteeOverview: () => apiFetch<TrusteeOverview>("/api/trustee/overview"),
   centreOverview: () => apiFetch<CentreOverview>("/api/centre/overview"),
 
@@ -297,6 +304,7 @@ export const api = {
   health: () => apiFetch<HealthResponse>("/api/health"),
   overview: () => apiFetch<OverviewResponse>("/api/system/overview"),
   dashboard: () => apiFetch<DashboardSummary>("/api/dashboard/summary"),
+  dashboardLive: () => apiFetch<DashboardLive>("/api/dashboard/live"),
 
   // Question Vault (Phase 3)
   questions: (query: QuestionQuery) => apiFetch<QuestionPage>(`/api/questions${toQuery(query)}`),

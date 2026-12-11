@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 
-import { ModulePlaceholder } from "@/components/kavach/module-placeholder";
+import { AuditLogPage } from "@/components/audit/audit-log";
 
 export const metadata: Metadata = { title: "Audit Logs" };
 
 export default function Page() {
-  return <ModulePlaceholder href="/audit" />;
+  return <AuditLogPage />;
 }
 
 // Pages wait for the sign-in check in AuthGate, so navigation into them can't be instant.

@@ -42,7 +42,9 @@ export function BackendStatusDot({ collapsed }: { collapsed?: boolean }) {
       {!collapsed && (
         <span className="truncate">
           {text}
-          {health && <span className="text-subtle"> · v{health.version}</span>}
+          {health?.demo_workspace
+            ? <span className="text-warning"> · demo data</span>
+            : health && <span className="text-subtle"> · v{health.version}</span>}
         </span>
       )}
     </div>

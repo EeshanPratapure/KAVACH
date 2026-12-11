@@ -21,6 +21,8 @@ class HealthResponse(BaseModel):
     database: str  # "connected" | "error"
     time: datetime
     audit_chain_intact: bool
+    # True when the API runs on the resettable demo workspace (DATA_DIR is set).
+    demo_workspace: bool = False
 
 
 class CountBreakdown(BaseModel):

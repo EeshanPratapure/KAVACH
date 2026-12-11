@@ -24,15 +24,15 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from config import BASE_DIR, settings
+from config import settings
 from database import SessionLocal, init_db
 from models import Centre, Permission, Role, Setter, Trustee, User, UserSession
 from services.audit import log_event
 from utils.passwords import MIN_LENGTH, generate_password, hash_password
 from utils.roles import HOME_PATH, PERMISSIONS, ROLES
 
-ACCOUNTS_FILE = BASE_DIR / "keys" / "demo-accounts.txt"
-OPERATORS_FILE = BASE_DIR / "keys" / "centre-operators.txt"
+ACCOUNTS_FILE = settings.keys_dir / "demo-accounts.txt"
+OPERATORS_FILE = settings.keys_dir / "centre-operators.txt"
 
 
 def sync_roles(db: Session) -> None:

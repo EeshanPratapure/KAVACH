@@ -175,7 +175,7 @@ export const NAV_SECTIONS: NavSection[] = [
         description: "Tamper-evident, hash-chained record of every sensitive action.",
         module: 8,
         phase: 10,
-        status: "planned",
+        status: "live",
         capabilities: [
           "Paper creation, approvals and distribution events",
           "Offline openings and hash verifications",
@@ -253,7 +253,7 @@ const matches = (pathname: string, href: string) =>
 const ROLE_MENU: Record<RoleCode, { label: string; hrefs: string[] }[]> = {
   SUPER_ADMIN: [
     { label: "Workspace", hrefs: ["/admin"] },
-    { label: "Oversight", hrefs: ["/", "/auditor"] },
+    { label: "Oversight", hrefs: ["/", "/auditor", "/audit"] },
   ],
   EXAM_CONTROLLER: [
     { label: "Workspace", hrefs: ["/controller", "/"] },
@@ -266,7 +266,7 @@ const ROLE_MENU: Record<RoleCode, { label: string; hrefs: string[] }[]> = {
   AUDIT_OFFICER: [
     { label: "Workspace", hrefs: ["/auditor"] },
     { label: "Forensics", hrefs: ["/leak-detection"] },
-    { label: "Oversight", hrefs: ["/approvals"] },
+    { label: "Oversight", hrefs: ["/audit", "/approvals"] },
   ],
 };
 

@@ -39,6 +39,7 @@ def health(db: Session = Depends(get_db)) -> HealthResponse:
         database=db_status,
         time=datetime.now(timezone.utc),
         audit_chain_intact=chain_ok,
+        demo_workspace=bool(settings.data_dir),
     )
 
 

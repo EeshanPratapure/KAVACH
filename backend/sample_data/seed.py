@@ -177,22 +177,21 @@ def seed_questions(db: Session, rng: random.Random, topics: list[Topic], setters
 
 
 def seed_audit(db: Session, status_counts: dict) -> None:
-    now = datetime.now(timezone.utc).replace(microsecond=0)
+    """Record what the seed script actually did, at the time it ran. Nothing here claims a human review."""
+    sample = {"source": "synthetic sample data (sample_data/seed.py)"}
     events = [
-        (62, "system", "System initialised", "system", "KAVACH", "info", {"note": "Sample data seed"}),
-        (62, "system", "Domain rules configured", "system", "rules", "info", C.rules_dict()),
-        (61, "system", "Exam centres registered", "admin", "500 centres",
-         "info", {"online": C.ONLINE_CENTRES, "offline": C.OFFLINE_CENTRES}),
-        (61, "system", "Trustees registered", "admin", "5 trustees", "info", {"threshold": C.MIN_TRUSTEE_APPROVALS}),
-        (60, "question", "Setters onboarded", "admin", "40 setters", "info", {"quota_each": C.QUESTIONS_PER_SETTER}),
-        (3, "question", "Question bank imported", "seed-script", f"{C.TOTAL_QUESTIONS} questions",
-         "info", {"source": "synthetic sample data"}),
-        (2, "question", "Review batch completed", "review-panel", "question bank", "info", status_counts),
-        (1, "system", "Audit chain verified", "system", "audit_logs", "info", {"result": "intact"}),
+        ("system", "Sample dataset created", "KAVACH", {**sample, "rules": C.rules_dict()}),
+        ("system", "Sample centre records created", f"{C.TOTAL_CENTRES} centres",
+         {**sample, "online": C.ONLINE_CENTRES, "offline": C.OFFLINE_CENTRES,
+          "note": "generated records, not real or connected exam sites"}),
+        ("system", "Sample trustees and setters created", f"{C.TOTAL_SETTERS} setters, 5 trustees", sample),
+        ("question", "Synthetic sample questions loaded", f"{C.TOTAL_QUESTIONS} questions",
+         {**sample, "statuses": status_counts,
+          "note": "statuses assigned by the seed script; no person reviewed these questions"}),
     ]
-    for days_ago, category, action, actor, target, severity, details in events:
-        log_event(db, category=category, action=action, actor=actor, target=target, severity=severity,
-                  details=details, timestamp=now - timedelta(days=days_ago), commit=False)
+    for category, action, target, details in events:
+        log_event(db, category=category, action=action, actor="seed script", target=target, severity="info",
+                  details=details, commit=False)
 
 
 def seed(reset: bool = False) -> bool:
