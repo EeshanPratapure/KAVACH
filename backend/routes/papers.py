@@ -30,6 +30,7 @@ from schemas.papers import (
     VariantOut,
 )
 from schemas.questions import Ref
+from services import forensics as dna_registry
 from services import paper_dna as dna
 from services import paper_generator as gen
 from services import paper_pdf as pdf
@@ -317,6 +318,9 @@ def finalise(exam_id: int, db: Session = Depends(get_db), user: User = Depends(c
             paper.variants.append(variant)
         paper.status, paper.finalised_at = "finalised", gen.now()
         db.flush()
+        # Phase 9: record this version and its variants in the append-only Paper DNA registry, so a leaked
+        # copy stays traceable even if the paper is later reopened and regenerated.
+        dna_registry.register_paper(db, paper, exam)
         log_event(db, category="paper", action="Paper finalised", actor=actor_label(user), target=paper.code,
                   details={"exam": exam.code, "sha256": paper.sha256, "variants": len(exam.centres)}, commit=False)
     return _paper_out(db, _exam(db, exam_id))

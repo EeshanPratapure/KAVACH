@@ -52,7 +52,8 @@ export const ROUTE_ACCESS: Record<string, RoleCode[]> = {
   "/distribution": [ADMIN, CONTROLLER, "AUDIT_OFFICER"],
   "/offline-vault": [ADMIN, CONTROLLER, "AUDIT_OFFICER"],
   "/airlock": ["CENTRE_OPERATOR"],
-  "/leak-detection": [ADMIN, CONTROLLER, "AUDIT_OFFICER"],
+  // Leak investigation and the Paper DNA registry: the Audit Officer only (backend: forensics.investigate).
+  "/leak-detection": ["AUDIT_OFFICER"],
   "/audit": [ADMIN, "AUDIT_OFFICER"],
   "/settings": [ADMIN, CONTROLLER, "AUDIT_OFFICER"],
   "/account": ALL_ROLES,

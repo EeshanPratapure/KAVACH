@@ -1,16 +1,20 @@
 "use client";
 
-import { Activity, AlertTriangle, CheckCircle2, Link2, Link2Off, ScanEye, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, Fingerprint, Link2, Link2Off, ScanEye, ShieldAlert, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 
 import { ApiErrorState } from "@/components/kavach/api-error";
+import { useUser } from "@/components/kavach/auth";
 import { FadeIn } from "@/components/kavach/motion";
 import { PageHeader } from "@/components/kavach/page-header";
 import { SectionCard } from "@/components/kavach/section-card";
 import { StatCard } from "@/components/kavach/stat-card";
 import { StatusBadge, type Tone } from "@/components/kavach/status-badge";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useApi } from "@/hooks/use-api";
 import { formatNumber, relativeTime } from "@/lib/format";
+import { hasPermission } from "@/lib/roles";
 import type { AuditEvent } from "@/lib/types";
 import { api } from "@/services/api";
 
@@ -37,6 +41,7 @@ function EventRow({ e }: { e: AuditEvent }) {
 
 export function AuditOverviewPage() {
   const { data, error, refresh } = useApi(api.auditOverview, { refreshInterval: 30_000 });
+  const canInvestigate = hasPermission(useUser(), "forensics.investigate");
   const categories = Object.entries(data?.by_category ?? {}).sort((a, b) => b[1] - a[1]);
   const maxCat = Math.max(1, ...categories.map(([, n]) => n));
 
@@ -47,6 +52,11 @@ export function AuditOverviewPage() {
         title="Audit Overview"
         icon={ScanEye}
         description="Read-only oversight. Every sensitive action is written to a hash-chained log; editing a stored entry breaks the chain and shows up here."
+        actions={canInvestigate && (
+          <Button variant="outline" nativeButton={false} render={<Link href="/leak-detection" />}>
+            <Fingerprint /> Leak investigation
+          </Button>
+        )}
       />
 
       {error && !data ? (

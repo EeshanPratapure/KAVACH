@@ -6,6 +6,8 @@ from models.audit import AuditLog
 from models.distribution import CentrePackage, PackageEvent
 from models.auth import Permission, Role, User, UserSession
 from models.exam import Exam, exam_centres
+from models.forensics import (DnaPaperRecord, DnaRegistryEntry, EvidenceFile, ForensicAnalysis, Investigation,
+                              InvestigationEntry)
 from models.organisation import Centre, Setter, Topic, Trustee
 from models.paper import Paper, PaperDNA, PaperQuestion, PaperVariant
 from models.question import Question
@@ -36,5 +38,11 @@ __all__ = [
     "TrusteeDecision",
     "User",
     "UserSession",
+    "DnaPaperRecord",
+    "DnaRegistryEntry",
+    "EvidenceFile",
+    "ForensicAnalysis",
+    "Investigation",
+    "InvestigationEntry",
     "exam_centres",
 ]

@@ -1011,3 +1011,213 @@ export interface AirlockEventInfo {
   capsule_code: string;
   data: Record<string, unknown>;
 }
+
+// ---------- Phase 9: Paper DNA registry and leak investigations (Audit Officer) ----------
+
+export type InvestigationStatus = "open" | "in_review" | "escalated" | "closed";
+export type ForensicOutcome = "strong" | "moderate" | "inconclusive" | "insufficient";
+
+export interface RegistryRecord {
+  id: number;
+  paper_code: string;
+  paper_version: number;
+  paper_sha256: string;
+  exam_id: number | null;
+  exam_code: string;
+  exam_name: string;
+  exam_date: string | null;
+  questions: number;
+  status: "active" | "discarded";
+  variants: number;
+  active_variants: number;
+  registered_at: string;
+  discarded_at: string | null;
+}
+
+export interface RegistryEntry {
+  id: number;
+  record_id: number;
+  paper_code: string;
+  paper_version: number;
+  exam_code: string;
+  variant_code: string;
+  centre_code: string;
+  centre_name: string;
+  centre_city: string;
+  centre_mode: string;
+  fingerprint: string;
+  status: "active" | "discarded";
+  registered_at: string;
+  discarded_at: string | null;
+}
+
+export interface RegistryEntryPage {
+  items: RegistryEntry[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface RegistryVerifyReport {
+  record_id: number;
+  paper_code: string;
+  ok: boolean;
+  checks: { name: string; ok: boolean; detail: string }[];
+  variants_checked: number;
+  failures: { variant: string; centre: string; problems: string[] }[];
+}
+
+export interface ForensicSignal {
+  matches: number;
+  mismatches: number;
+  bits: number;
+}
+
+export interface ForensicCandidate {
+  rank: number;
+  kind: "variant" | "master";
+  entry_id: number | null;
+  variant_code: string;
+  fingerprint: string;
+  status: string;
+  centre: { code: string; name: string; city: string; mode: string };
+  score_bits: number;
+  behind_top_bits: number;
+  sequence: ForensicSignal;
+  options: ForensicSignal;
+}
+
+export interface ForensicQuestionRow {
+  evidence_index: number;
+  evidence_number: number | null;
+  master_position: number;
+  master_code: string;
+  topic: string;
+  excerpt: string;
+  text_similarity: number;
+  option_similarity: number;
+  options_seen: string;
+  candidates: {
+    rank: number;
+    position: number;
+    sequence_match: boolean | null;
+    options_match: boolean | null;
+    option_order: string;
+  }[];
+}
+
+export interface ForensicResult {
+  engine: string;
+  text_sha256: string;
+  text_source: "ocr" | "reviewed";
+  disclaimer: string;
+  generated_at: string;
+  error_rate: number;
+  outcome: ForensicOutcome;
+  outcome_text: string;
+  quality: {
+    characters: number;
+    registry_papers: number;
+    questions_identified: number;
+    numbers_read: number;
+    options_full: number;
+    options_partial: number;
+    ambiguous_dropped: number;
+    implausible_numbers: number;
+  };
+  paper: {
+    record_id: number;
+    paper_code: string;
+    version: number;
+    exam_id: number | null;
+    exam_code: string;
+    exam_name: string;
+    status: string;
+    variants: number;
+  } | null;
+  other_papers: { paper_code: string; version: number; exam_code: string; questions_identified: number }[];
+  candidates: ForensicCandidate[];
+  candidates_considered: number;
+  margin_bits: number;
+  tied_candidates?: number;
+  questions: ForensicQuestionRow[];
+  printed_identifiers: {
+    variant_codes: string[];
+    paper_codes: string[];
+    centre_codes: string[];
+    exam_codes: string[];
+    agrees_with_top: boolean | null;
+    note: string;
+  };
+  notes: string[];
+}
+
+export interface ForensicAnalysisSummary {
+  id: number;
+  run_no: number;
+  text_source: "ocr" | "reviewed";
+  outcome: ForensicOutcome;
+  top_label: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface ForensicAnalysis extends ForensicAnalysisSummary {
+  text_sha256: string;
+  result: ForensicResult;
+}
+
+export interface EvidenceInfo {
+  id: number;
+  filename: string;
+  kind: "pdf" | "image";
+  content_type: string;
+  size: number;
+  sha256: string;
+  pages: number;
+  ocr_method: string;
+  ocr_text: string;
+  ocr_warnings: string[];
+  reviewed_text: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  uploaded_by: string;
+  uploaded_at: string;
+  analyses: ForensicAnalysisSummary[];
+  latest: ForensicAnalysis | null;
+}
+
+export interface ExamRef {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export interface InvestigationSummary {
+  id: number;
+  code: string;
+  title: string;
+  status: InvestigationStatus;
+  exam: ExamRef | null;
+  evidence: number;
+  latest_outcome: ForensicOutcome | null;
+  latest_lead: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InvestigationInfo extends InvestigationSummary {
+  description: string;
+  closed_at: string | null;
+  evidence_files: EvidenceInfo[];
+  history: { id: number; kind: string; actor: string; at: string; text: string; details: Record<string, unknown> }[];
+}
+
+export interface ForensicsOverviewInfo {
+  investigations: InvestigationSummary[];
+  counts: Record<InvestigationStatus, number>;
+  registry: RegistryRecord[];
+  exams: ExamRef[];
+  limits: { max_mb: number; max_pdf_pages: number; types: string[]; ocr: string; disclaimer: string };
+}

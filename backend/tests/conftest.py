@@ -19,6 +19,9 @@ os.environ["TRUSTEE_KEY_DIR"] = str(_tmp / "trustee-keys")
 os.environ["PACKAGE_DIR"] = str(_tmp / "packages")
 os.environ["PACKAGE_KEY_FILE"] = str(_tmp / "package-master.key")
 os.environ["DISTRIBUTION_KEY_FILE"] = str(_tmp / "distribution.ed25519")
+# Phase 9: encrypted leak evidence and its key.
+os.environ["EVIDENCE_DIR"] = str(_tmp / "evidence")
+os.environ["EVIDENCE_KEY_FILE"] = str(_tmp / "evidence.key")
 # Never send real WhatsApp messages from tests.
 for _k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_WHATSAPP_FROM"):
     os.environ[_k] = ""

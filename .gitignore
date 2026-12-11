@@ -29,6 +29,7 @@ backend/uploads/
 backend/storage/
 backend/exports/
 backend/packages/
+backend/evidence/
 # PaddleOCR model cache, if stored locally
 .paddleocr/
 .paddlex/

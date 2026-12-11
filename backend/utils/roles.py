@@ -21,6 +21,7 @@ PERMISSIONS: dict[str, str] = {
     "distribution.manage": "Distribute approved papers to centres, retry failed deliveries and record offline transfers",
     "airlock.custody": "Register the centre's AIRLOCK vault, enrol as a release custodian and synchronise its audit",
     "audit.read": "Read the audit log and verify its hash chain",
+    "forensics.investigate": "Run leak investigations: upload evidence, match it against the Paper DNA registry, export reports",
     "users.manage": "View user accounts and the role-permission matrix",
 }
 
@@ -33,7 +34,7 @@ ROLES: dict[str, dict] = {
         # Exam Controller; packages are downloaded only by each centre's own operator.
         "permissions": [p for p in PERMISSIONS if p not in ("papers.generate", "papers.approve",
                                                             "distribution.manage", "centre.packages",
-                                                            "airlock.custody")],
+                                                            "airlock.custody", "forensics.investigate")],
     },
     "EXAM_CONTROLLER": {
         "name": "Exam Controller",
@@ -62,7 +63,8 @@ ROLES: dict[str, dict] = {
     "AUDIT_OFFICER": {
         "name": "Audit Officer",
         "description": "Read-only oversight of the audit trail and platform status.",
-        "permissions": ["audit.read", "dashboard.view", "system.read", "approvals.read", "distribution.read"],
+        "permissions": ["audit.read", "dashboard.view", "system.read", "approvals.read", "distribution.read",
+                        "forensics.investigate"],
     },
 }
 

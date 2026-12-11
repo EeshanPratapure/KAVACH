@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 
-import { ModulePlaceholder } from "@/components/kavach/module-placeholder";
+import { InvestigationsConsole } from "@/components/forensics/investigations-console";
 
-export const metadata: Metadata = { title: "Paper DNA" };
+export const metadata: Metadata = { title: "Leak Investigation" };
 
 export default function Page() {
-  return <ModulePlaceholder href="/leak-detection" />;
+  return <InvestigationsConsole />;
 }
 
 // Pages wait for the sign-in check in AuthGate, so navigation into them can't be instant.

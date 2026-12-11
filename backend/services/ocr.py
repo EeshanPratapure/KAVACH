@@ -86,15 +86,16 @@ def _ocr_image_bytes(png_or_jpg: bytes, suffix: str) -> str:
     return "\n".join(lines)
 
 
-def validate_upload(filename: str, data: bytes) -> str:
+def validate_upload(filename: str, data: bytes, max_mb: int | None = None) -> str:
     ext = os.path.splitext(filename or "")[1].lower()
     kind = ALLOWED_EXT.get(ext)
     if kind is None:
         raise HTTPException(415, "Only PDF, PNG and JPG files are accepted.")
     if not data:
         raise HTTPException(422, "The file is empty.")
-    if len(data) > settings.upload_max_mb * 1024 * 1024:
-        raise HTTPException(413, f"The file is larger than {settings.upload_max_mb} MB.")
+    max_mb = max_mb or settings.upload_max_mb
+    if len(data) > max_mb * 1024 * 1024:
+        raise HTTPException(413, f"The file is larger than {max_mb} MB.")
     ok = (
         data.startswith(PDF_MAGIC) if kind == "pdf"
         else data.startswith(PNG_MAGIC) if ext == ".png"
@@ -105,8 +106,10 @@ def validate_upload(filename: str, data: bytes) -> str:
     return kind
 
 
-def extract(filename: str, data: bytes) -> dict:
-    kind = validate_upload(filename, data)
+def extract(filename: str, data: bytes, *, max_mb: int | None = None, max_pages: int | None = None) -> dict:
+    """max_mb / max_pages default to the question-import limits; leak evidence (Phase 9) passes its own."""
+    kind = validate_upload(filename, data, max_mb)
+    max_pages = max_pages or settings.upload_max_pdf_pages
     warnings: list[str] = []
 
     if kind == "image":
@@ -132,8 +135,8 @@ def extract(filename: str, data: bytes) -> dict:
     with doc:
         if doc.needs_pass:
             raise HTTPException(422, "Password-protected PDFs are not supported.")
-        if doc.page_count > settings.upload_max_pdf_pages:
-            raise HTTPException(413, f"The PDF has {doc.page_count} pages; the limit is {settings.upload_max_pdf_pages}.")
+        if doc.page_count > max_pages:
+            raise HTTPException(413, f"The PDF has {doc.page_count} pages; the limit is {max_pages}.")
         parts: list[str] = []
         used_layer = used_ocr = False
         for page in doc:

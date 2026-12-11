@@ -19,7 +19,8 @@ investigate suspected leaks.
 | 6 | Trustee portal, 3-of-5 Ed25519-signed approval, WhatsApp notifications (Twilio or labelled simulation) | ✅ Done |
 | 7 | Centre portal and secure online distribution: sealed AES-256-GCM packages, signed manifests, resumable verified downloads, offline transfers | ✅ Done |
 | 8 | KAVACH AIRLOCK: signed Trustee Authorization Capsules, two-channel provisioning, offline browser vault, dual-custody release, synchronised local audit | ✅ Done |
-| 9 | Leak Detection (Paper DNA), integration, testing, polish, demo prep | Planned |
+| 9 | Paper DNA registry and forensic leak investigation (evidence upload, OCR, ranked investigative leads, reports) | ✅ Done |
+| 10 | Integration, testing, polish, demo prep | Planned |
 
 ## Stack
 
@@ -116,7 +117,7 @@ All data is synthetic and generated deterministically by `backend/sample_data/se
 | Question Setter | `setter01` … `setter40` | Only their own questions: draft, edit, submit, resubmit after rejection |
 | Trustee | `trustee1` … `trustee5` | Review submitted papers and approve or reject them (signed); approval history |
 | Centre Operator | `centre.online`, `centre.offline`, `op.<centre id>`, `op2.<centre id>` | Their own centre only: download and verify its package; at offline centres, run the AIRLOCK vault as custodian A or B |
-| Audit Officer | `auditor` | Audit log, security events and approval register, read-only |
+| Audit Officer | `auditor` | Audit log, security events and approval register, read-only; the only role that runs leak investigations |
 
 - **Passwords are never hard-coded.** On first start the API creates the 50 demo accounts with
   random passwords and writes them to `backend/keys/demo-accounts.txt` (git-ignored). To use one
@@ -298,6 +299,41 @@ cd backend; .\.venv\Scripts\python.exe -m sample_data.accounts --airlock-custodi
 - Emergency revocation **cannot reach a disconnected centre** until its next sync or an authorised transfer.
 - The backend that seals packages can also open them, and the vault trusts the key it pinned at registration.
 
+## Paper DNA and leak investigation (Phase 9)
+
+**Leak Investigation** (`/leak-detection`) is for the **Audit Officer only**; the backend refuses everyone else
+(permission `forensics.investigate`), including the Super Admin, the Exam Controller, setters and centre operators.
+
+- **Paper DNA registry.** When a paper is finalised, KAVACH records that version and every centre variant in an
+  append-only registry: exam, paper, centre, the variant's public fingerprint and an encrypted copy of its
+  question/option order (same AES-256-GCM key as Phase 5). Question content is stored encrypted, without answers.
+  Reopening a paper marks its variants "discarded" but keeps them, so an old copy stays traceable. Papers finalised
+  before Phase 9 are added automatically. The registry tab offers fingerprint / variant / centre lookup and an
+  integrity check (every variant decrypts, holds the same 90 questions with the same marks and difficulty mix per
+  section, and still matches its fingerprint). No API returns a variant's order.
+- **Evidence.** Upload a suspected leaked copy (PDF, PNG or JPG, up to 20 MB / 30 PDF pages; type, magic bytes and
+  size are checked). The original is stored **encrypted** in `backend/evidence/` (git-ignored, key
+  `backend/keys/evidence.key`) with its SHA-256, which is re-checked on every download. Text comes from the PDF text
+  layer or PaddleOCR. The OCR text is never changed; the investigator can save a corrected "reviewed" text and
+  re-run the analysis — every run records which text it used.
+- **Matching.** KAVACH finds the master questions in the text (fuzzy matching of the question, confirmed by its
+  options — many questions differ only in a number) and compares two independent signals with every registered
+  copy (all variants plus the master): **question sequence** (the printed number, or the relative order of
+  questions in a section when numbers are unreadable) and **option order**. Each observation adds or subtracts
+  log₂ likelihood-ratio "bits", allowing 5% OCR error. Results: *strong lead*, *moderate lead*, *inconclusive*
+  (copies can't be told apart, or too little signal) or *insufficient evidence* (fewer than 3 questions — no
+  candidate is shown). Printed codes in a header are shown but never scored, because they are easy to alter.
+- **Case management.** Notes, status (open → in review → escalated → closed; closing or reopening needs a
+  reason), full case history and a PDF report. Viewing a case, opening the original evidence, registry lookups,
+  integrity checks and report exports are all written to the case history and the hash-chained audit log.
+
+**Honest limits.** Results are **investigative leads, not proof** that a leak happened at a centre or that any person
+is responsible. The sequence model treats question pairs as independent, which under-counts evidence from unnumbered
+fragments (it errs towards "inconclusive"). A copy retyped in a different order, or with options reworded, defeats it.
+OCR quality limits what can be read; a very blurred photo gives "insufficient evidence". The Audit Officer sees
+where the evidence questions sit in the top-ranked variants, which is part of the mapping. Evidence and registry keys
+live on the same machine as the database, so encryption protects copies and backups, not a compromised server.
+
 ## Live vs demo data
 
 The Command Centre reads **live** figures from `GET /api/dashboard/summary` (centres, question bank,
@@ -323,5 +359,6 @@ Copy `backend/.env.example` to `backend/.env` for local settings: `GEMINI_API_KE
 (`DEMO_PASSWORD`, `SESSION_HOURS`, `SESSION_COOKIE_SECURE`), `DNA_KEY_FILE` (Paper DNA key location),
 `TRUSTEE_KEY_DIR` (trustee signing keys), `PACKAGE_DIR` / `PACKAGE_KEY_FILE` / `DISTRIBUTION_KEY_FILE`
 (centre packages and their keys), `AIRLOCK_RELEASE_LEAD_MINUTES` / `AIRLOCK_RELEASE_GRACE_MINUTES` (the capsule
-release window) and the optional Twilio WhatsApp Sandbox settings.
+release window), `EVIDENCE_DIR` / `EVIDENCE_KEY_FILE` / `EVIDENCE_MAX_MB` / `EVIDENCE_MAX_PDF_PAGES` (leak
+evidence storage and limits) and the optional Twilio WhatsApp Sandbox settings.
 `.env` files and private keys are git-ignored and must never be committed.

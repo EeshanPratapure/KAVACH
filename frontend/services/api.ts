@@ -17,6 +17,11 @@ import type {
   DistributeResultInfo,
   DistributionExamInfo,
   DistributionOverviewInfo,
+  EvidenceInfo,
+  ForensicAnalysis,
+  ForensicsOverviewInfo,
+  InvestigationInfo,
+  InvestigationStatus,
   ExamInfo,
   ExamInput,
   ExamSetup,
@@ -39,6 +44,9 @@ import type {
   QuestionStats,
   Readiness,
   ReplaceResult,
+  RegistryEntry,
+  RegistryEntryPage,
+  RegistryVerifyReport,
   ReplacementCandidate,
   ReviewAction,
   ReviewPackage,
@@ -220,6 +228,50 @@ export const api = {
   exportRevocations: (centreId: number, code: string) =>
     downloadFile(`/api/airlock/centres/${centreId}/revocations`, `revocations-${code}.json`),
   airlockEvents: (centreId: number) => apiFetch<AirlockEventInfo[]>(`/api/airlock/centres/${centreId}/events`),
+  // Phase 9: Paper DNA registry and leak investigations (Audit Officer only)
+  forensicsOverview: () => apiFetch<ForensicsOverviewInfo>("/api/forensics/overview", {}, 20_000),
+  registryVariants: (recordId: number, q: string, page: number) =>
+    apiFetch<RegistryEntryPage>(`/api/forensics/registry/records/${recordId}/variants${toQuery({ q, page, page_size: 20 })}`),
+  registryLookup: (q: string) => apiFetch<RegistryEntry[]>(`/api/forensics/registry/lookup${toQuery({ q })}`),
+  verifyRegistry: (recordId: number) =>
+    send<RegistryVerifyReport>(`/api/forensics/registry/records/${recordId}/verify`, "POST", undefined, 60_000),
+  createInvestigation: (input: { title: string; description: string; exam_id: number | null }) =>
+    send<InvestigationInfo>("/api/forensics/investigations", "POST", input),
+  investigation: (id: number) => apiFetch<InvestigationInfo>(`/api/forensics/investigations/${id}`, {}, 20_000),
+  setInvestigationStatus: (id: number, status: InvestigationStatus, reason: string) =>
+    send<InvestigationInfo>(`/api/forensics/investigations/${id}`, "PATCH", { status, reason }),
+  addInvestigationNote: (id: number, text: string) =>
+    send<InvestigationInfo>(`/api/forensics/investigations/${id}/notes`, "POST", { text }),
+  uploadEvidence: (id: number, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    // Images and scanned PDFs go through PaddleOCR; the first run loads its models.
+    return apiFetch<EvidenceInfo>(`/api/forensics/investigations/${id}/evidence`, { method: "POST", body: form }, 300_000);
+  },
+  reviewEvidenceText: (id: number, evidenceId: number, text: string) =>
+    send<EvidenceInfo>(`/api/forensics/investigations/${id}/evidence/${evidenceId}/review`, "PUT", { text }, 60_000),
+  analyseEvidence: (id: number, evidenceId: number, source: "ocr" | "reviewed") =>
+    send<EvidenceInfo>(`/api/forensics/investigations/${id}/evidence/${evidenceId}/analyse`, "POST", { source }, 60_000),
+  /** The original evidence file as a Blob (decrypted and hash-checked by the API; the access is logged). */
+  evidenceBlob: async (id: number, evidenceId: number): Promise<Blob> => {
+    const res = await fetch(`${API_BASE_URL}/api/forensics/investigations/${id}/evidence/${evidenceId}/file`, { credentials: "include" });
+    if (!res.ok) {
+      let detail = res.statusText;
+      try {
+        const body = await res.json();
+        if (typeof body?.detail === "string") detail = body.detail;
+      } catch {
+        /* not JSON */
+      }
+      if (res.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+      throw new ApiError(detail || `Could not open the evidence (${res.status})`, res.status);
+    }
+    return res.blob();
+  },
+  forensicAnalysis: (id: number, analysisId: number) =>
+    apiFetch<ForensicAnalysis>(`/api/forensics/investigations/${id}/analyses/${analysisId}`),
+  investigationReport: (id: number, code: string) =>
+    downloadFile(`/api/forensics/investigations/${id}/report.pdf`, `${code}-report.pdf`),
   // Phase 7: centre operator (own centre only)
   myPackages: () => apiFetch<CentrePackagesInfo>("/api/centre/packages"),
   packageManifest: (packageId: number) => apiFetch<SignedManifestInfo>(`/api/centre/packages/${packageId}/manifest`),

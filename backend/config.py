@@ -55,6 +55,12 @@ class Settings(BaseSettings):
     # from this many minutes before the exam start until the end of the exam plus the grace period.
     airlock_release_lead_minutes: int = 30
     airlock_release_grace_minutes: int = 30
+    # Leak investigation (Phase 9): uploaded evidence is stored AES-256-GCM encrypted in this git-ignored
+    # folder, under a key created on first use. Limits for evidence uploads (PDF/PNG/JPG).
+    evidence_dir: str = str(BASE_DIR / "evidence")
+    evidence_key_file: str = str(BASE_DIR / "keys" / "evidence.key")
+    evidence_max_mb: int = 20
+    evidence_max_pdf_pages: int = 30
 
     # Twilio WhatsApp Sandbox (Phase 6). Leave empty to use the labelled simulation mode.
     twilio_account_sid: str = ""
