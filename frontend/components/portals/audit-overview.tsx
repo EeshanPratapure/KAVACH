@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ApiErrorState } from "@/components/kavach/api-error";
 import { useUser } from "@/components/kavach/auth";
 import { FadeIn } from "@/components/kavach/motion";
-import { PageHeader } from "@/components/kavach/page-header";
+import { RoleHero } from "@/components/kavach/role-hero";
 import { SectionCard } from "@/components/kavach/section-card";
 import { StatCard } from "@/components/kavach/stat-card";
 import { StatusBadge, type Tone } from "@/components/kavach/status-badge";
@@ -47,7 +47,7 @@ export function AuditOverviewPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader
+      <RoleHero
         eyebrow="Audit Officer"
         title="Audit Overview"
         icon={ScanEye}

@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { navForUser, SETTINGS_ITEM, showSettings, type NavItem } from "@/lib/navigation";
 import { ROLE_META } from "@/lib/roles";
+import type { RoleCode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { useAuth } from "./auth";
@@ -55,7 +56,7 @@ function NavLink({
       {active && (
         <motion.span
           layoutId={`${layoutGroup}-active`}
-          className="absolute inset-0 rounded-lg bg-white/[0.06] ring-1 ring-white/[0.07] ring-inset"
+          className="absolute inset-0 rounded-lg bg-primary/10 ring-1 ring-primary/25 ring-inset"
           transition={{ type: "spring", stiffness: 500, damping: 40 }}
         >
           <span className="absolute top-1/2 -left-[9px] h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-primary" />
@@ -99,6 +100,26 @@ function NavLink({
   );
 }
 
+/** Who is signed in: initials, name and role, at the top of the menu. */
+function RoleCard({ name, role, detail }: { name: string; role: RoleCode; detail?: string }) {
+  const meta = ROLE_META[role];
+  const Icon = meta.icon;
+  const initials = name.replace(/[^A-Za-z ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "KV";
+  return (
+    <div className="kv-hero -mb-1 flex items-center gap-3 rounded-xl px-3 py-2.5 ring-1 ring-border">
+      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-xs font-semibold text-primary ring-1 ring-primary/30">
+        {initials}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-[13px] font-medium text-foreground">{name}</span>
+        <span className="flex items-center gap-1 truncate text-[11px] text-subtle">
+          <Icon className="size-3 shrink-0 text-primary" /> {meta.label}{detail ? ` · ${detail}` : ""}
+        </span>
+      </span>
+    </div>
+  );
+}
+
 function SidebarBody({
   collapsed,
   layoutGroup,
@@ -116,12 +137,7 @@ function SidebarBody({
   const hrefs = sections.flatMap((s) => s.items.map((i) => i.href));
   return (
     <nav className="flex flex-1 flex-col gap-6 overflow-x-hidden overflow-y-auto px-3 py-4" aria-label="Modules">
-      {!collapsed && (
-        <div className="-mb-2 flex items-center gap-2 px-2.5 text-[11px] text-subtle">
-          <span className="size-1.5 rounded-full bg-primary" aria-hidden />
-          Signed in as <span className="font-medium text-muted-foreground">{ROLE_META[role].label}</span>
-        </div>
-      )}
+      {!collapsed && <RoleCard name={user.full_name} role={role} detail={(user.setter ?? user.trustee ?? user.centre)?.code} />}
       {sections.map((section) => (
         <div key={section.label} className="flex flex-col gap-0.5">
           <div className="mb-1.5 h-4 px-2.5">

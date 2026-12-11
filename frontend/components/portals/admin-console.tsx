@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 
 import { ApiErrorState } from "@/components/kavach/api-error";
 import { FadeIn } from "@/components/kavach/motion";
-import { PageHeader } from "@/components/kavach/page-header";
+import { RoleHero } from "@/components/kavach/role-hero";
 import { SectionCard } from "@/components/kavach/section-card";
 import { StatCard } from "@/components/kavach/stat-card";
 import { StatusBadge } from "@/components/kavach/status-badge";
@@ -41,7 +41,7 @@ export function AdminConsole() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader
+      <RoleHero
         eyebrow="Super Admin"
         title="Administration"
         icon={UserCog}

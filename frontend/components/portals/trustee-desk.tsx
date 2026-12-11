@@ -9,7 +9,7 @@ import { useUser } from "@/components/kavach/auth";
 import { EmptyState } from "@/components/kavach/empty-state";
 import { HashDisplay } from "@/components/kavach/hash-display";
 import { FadeIn } from "@/components/kavach/motion";
-import { PageHeader } from "@/components/kavach/page-header";
+import { RoleHero } from "@/components/kavach/role-hero";
 import { SectionCard } from "@/components/kavach/section-card";
 import { StatCard } from "@/components/kavach/stat-card";
 import { StatusBadge } from "@/components/kavach/status-badge";
@@ -61,7 +61,7 @@ export function TrusteeDesk() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader
+      <RoleHero
         eyebrow={user.trustee ? `${user.trustee.code} · ${user.trustee.detail}` : "Trustee"}
         title="Trustee Desk"
         icon={Gavel}

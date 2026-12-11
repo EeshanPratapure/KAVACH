@@ -19,7 +19,7 @@ import { useMemo, useState } from "react";
 import { ApiErrorState } from "@/components/kavach/api-error";
 import { useUser } from "@/components/kavach/auth";
 import { FadeIn } from "@/components/kavach/motion";
-import { PageHeader } from "@/components/kavach/page-header";
+import { RoleHero } from "@/components/kavach/role-hero";
 import { SectionCard } from "@/components/kavach/section-card";
 import { StatCard } from "@/components/kavach/stat-card";
 import { StatusBadge } from "@/components/kavach/status-badge";
@@ -107,7 +107,7 @@ export function ControllerDesk() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader
+      <RoleHero
         eyebrow="Exam Controller"
         title="Controller Desk"
         icon={ClipboardCheck}

@@ -41,7 +41,7 @@ export function DashboardHero({ exam, roleLabel, updatedAt, refreshing, onRefres
   const status = exam ? EXAM_STATUS[exam.status] : undefined;
 
   return (
-    <FadeIn className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+    <FadeIn className="kv-hero flex flex-col gap-6 rounded-3xl bg-card/40 p-6 ring-1 ring-border sm:p-8 xl:flex-row xl:items-end xl:justify-between">
       <div className="min-w-0">
         <div className="mb-2 flex items-center gap-2 text-xs font-medium text-subtle">
           <span className="relative flex size-1.5">
@@ -51,7 +51,7 @@ export function DashboardHero({ exam, roleLabel, updatedAt, refreshing, onRefres
           Command Centre
           {updatedAt && <span className="text-subtle/80">· updated {formatTime(updatedAt)}</span>}
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
+        <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
           {greeting(updatedAt)}{roleLabel ? `, ${roleLabel}` : ""}
         </h1>
         <p className="mt-1.5 max-w-xl text-sm text-pretty text-muted-foreground">
@@ -60,7 +60,7 @@ export function DashboardHero({ exam, roleLabel, updatedAt, refreshing, onRefres
         </p>
       </div>
 
-      <div className="flex w-full flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-border sm:flex-row sm:items-center sm:gap-5 xl:w-auto">
+      <div className="kv-glass flex w-full flex-col gap-3 rounded-2xl p-4 ring-1 ring-border sm:flex-row sm:items-center sm:gap-5 xl:w-auto">
         {exam === null ? (
           <div className="flex flex-col gap-1.5">
             <span className="text-[11px] font-medium tracking-wide text-subtle uppercase">Current examination</span>

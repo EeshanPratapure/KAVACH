@@ -8,7 +8,7 @@ import { EventList, PackageStatusBadge } from "@/components/distribution/shared"
 import { ApiErrorState } from "@/components/kavach/api-error";
 import { EmptyState } from "@/components/kavach/empty-state";
 import { FadeIn } from "@/components/kavach/motion";
-import { PageHeader } from "@/components/kavach/page-header";
+import { RoleHero } from "@/components/kavach/role-hero";
 import { SectionCard } from "@/components/kavach/section-card";
 import { StatCard } from "@/components/kavach/stat-card";
 import { StatusBadge } from "@/components/kavach/status-badge";
@@ -31,7 +31,7 @@ export function CentreDesk() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader
+      <RoleHero
         eyebrow={data ? `${data.code} · Centre Operator` : "Centre Operator"}
         title={data?.name ?? "Centre Desk"}
         icon={Building2}

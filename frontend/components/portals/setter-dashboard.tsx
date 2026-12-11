@@ -8,7 +8,7 @@ import { ApiErrorState } from "@/components/kavach/api-error";
 import { useUser } from "@/components/kavach/auth";
 import { EmptyState } from "@/components/kavach/empty-state";
 import { FadeIn } from "@/components/kavach/motion";
-import { PageHeader } from "@/components/kavach/page-header";
+import { RoleHero } from "@/components/kavach/role-hero";
 import { SectionCard } from "@/components/kavach/section-card";
 import { StatCard } from "@/components/kavach/stat-card";
 import { Meter } from "@/components/dashboard/chart-kit";
@@ -56,7 +56,6 @@ function SetterDashboardBody() {
     }
   }
 
-  const firstName = user.full_name.replace(/^(Dr|Prof|Mr|Ms|Mrs)\.?\s+/i, "").split(" ")[0];
   const quota = data?.quota ?? 75;
   const approvedPct = data ? Math.min(100, (data.approved / quota) * 100) : 0;
   const writtenPct = data ? Math.min(100, (data.total / quota) * 100) : 0;
@@ -65,9 +64,9 @@ function SetterDashboardBody() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader
+      <RoleHero
         eyebrow={user.setter ? `${user.setter.code} · ${user.setter.detail}` : "Question Setter"}
-        title={`Welcome back, ${firstName}`}
+        title="Your question studio"
         description="Write questions, submit them to the Exam Controller and track every review decision. You can only see your own questions."
         icon={PenLine}
         actions={

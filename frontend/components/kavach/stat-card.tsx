@@ -26,15 +26,16 @@ export function StatCard({ label, value, display, icon: Icon, hint, footer, load
   return (
     <div
       className={cn(
-        "group relative flex flex-col gap-4 rounded-xl bg-card p-5 ring-1 ring-border transition-[box-shadow,background-color] duration-200 hover:bg-[color-mix(in_oklch,var(--card),white_1.5%)] hover:ring-border-strong",
+        "kv-glass group relative flex flex-col gap-4 overflow-hidden rounded-2xl p-5 ring-1 ring-border transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:ring-border-strong",
         className,
       )}
     >
+      <span aria-hidden className="kv-edge" />
       <div className="flex items-center justify-between gap-3">
         <span className="text-[13px] font-medium text-muted-foreground">{label}</span>
         {Icon && (
-          <span className="inline-flex size-7 items-center justify-center rounded-lg bg-white/[0.04] text-subtle ring-1 ring-border transition-colors duration-200 group-hover:text-primary">
-            <Icon className="size-3.5" strokeWidth={2} />
+          <span className="inline-flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20 transition-colors duration-200 group-hover:bg-primary/15">
+            <Icon className="size-4" strokeWidth={1.9} />
           </span>
         )}
       </div>
@@ -46,7 +47,7 @@ export function StatCard({ label, value, display, icon: Icon, hint, footer, load
           </>
         ) : (
           <>
-            <span className="text-[28px] leading-9 font-semibold tracking-tight text-foreground">
+            <span className="text-[30px] leading-9 font-semibold tracking-tight text-foreground tabular-nums">
               {display ?? <AnimatedNumber value={value!} />}
             </span>
             {hint && <span className="text-xs text-subtle">{hint}</span>}
