@@ -24,7 +24,8 @@ from models.organisation import Centre, utcnow
 class VaultDevice(Base):
     __tablename__ = "vault_devices"
     __table_args__ = (
-        Index("uq_vault_device_active", "centre_id", unique=True, sqlite_where=text("revoked_at IS NULL")),
+        Index("uq_vault_device_active", "centre_id", unique=True,
+              sqlite_where=text("revoked_at IS NULL"), postgresql_where=text("revoked_at IS NULL")),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -46,8 +47,10 @@ class VaultDevice(Base):
 class CustodianKey(Base):
     __tablename__ = "custodian_keys"
     __table_args__ = (
-        Index("uq_custodian_slot_active", "centre_id", "slot", unique=True, sqlite_where=text("revoked_at IS NULL")),
-        Index("uq_custodian_user_active", "centre_id", "user_id", unique=True, sqlite_where=text("revoked_at IS NULL")),
+        Index("uq_custodian_slot_active", "centre_id", "slot", unique=True,
+              sqlite_where=text("revoked_at IS NULL"), postgresql_where=text("revoked_at IS NULL")),
+        Index("uq_custodian_user_active", "centre_id", "user_id", unique=True,
+              sqlite_where=text("revoked_at IS NULL"), postgresql_where=text("revoked_at IS NULL")),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -67,7 +70,8 @@ class CustodianKey(Base):
 class AuthorizationCapsule(Base):
     __tablename__ = "authorization_capsules"
     __table_args__ = (
-        Index("uq_capsule_active", "package_id", unique=True, sqlite_where=text("status = 'active'")),
+        Index("uq_capsule_active", "package_id", unique=True,
+              sqlite_where=text("status = 'active'"), postgresql_where=text("status = 'active'")),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

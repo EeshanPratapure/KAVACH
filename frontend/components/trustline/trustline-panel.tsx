@@ -173,12 +173,15 @@ function Tools({ status, onChanged }: { status: TrustlineStatus; onChanged: () =
         {status.can_manage && (
           <Button size="sm" variant="outline" disabled={busy !== null}
             onClick={() => run("test", async () => {
-              const m = await api.trustlineTest();
-              return m.status === "simulated"
-                ? `Test message recorded as simulated (${m.error || "no WhatsApp number for your account"}).`
-                : `Test message ${m.status === "queued" ? "queued for" : m.status} WhatsApp ${m.to_masked}.`;
+              const sent = await api.trustlineTestAll();
+              const simulated = sent.filter((m) => m.status === "simulated");
+              if (simulated.length === sent.length) {
+                return `Test messages recorded as simulated (${simulated[0]?.error || "Twilio not configured"}).`;
+              }
+              return `Test message queued for ${sent.length} WhatsApp number${sent.length === 1 ? "" : "s"}: ${sent
+                .map((m) => `${m.recipient.split(" ")[0]} ${m.to_masked}`).join(", ")}.`;
             })}>
-            {busy === "test" ? <Loader2 className="animate-spin" /> : <Send />} Send test message
+            {busy === "test" ? <Loader2 className="animate-spin" /> : <Send />} Test all linked numbers
           </Button>
         )}
         {status.can_manage && (

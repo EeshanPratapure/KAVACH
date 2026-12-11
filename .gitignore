@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.cloud.example
 *.pem
 *.key
 *.p12
@@ -63,3 +64,8 @@ desktop.ini
 
 # ---------- Claude Code local settings ----------
 .claude/settings.local.json
+
+# Phase 12: database backups made before migration, and key files prepared for cloud secret upload
+backend/backups/
+backend/cloud-secrets/
+*.sqlite-backup

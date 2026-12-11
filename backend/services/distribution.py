@@ -37,6 +37,8 @@ from config import settings
 from models import (ApprovalRound, Centre, CentrePackage, Exam, PackageEvent, Paper, PaperDNA, PaperVariant,
                     Topic, User)
 from services import approvals as appr
+from services import storage
+from utils.keyfile import create_once, ensure_creatable, read_key
 from services import paper_dna as dna
 from services import paper_pdf as pdf
 from services import signing
@@ -56,15 +58,6 @@ def now() -> datetime:
 
 # ---------- keys (backend only, git-ignored) ----------
 
-def _create_once(path: Path, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        with open(path, "xb") as f:  # "x": never overwrite an existing key
-            f.write(data)
-    except FileExistsError:
-        pass
-
-
 def _packages_exist(db: Session) -> bool:
     return bool(db.scalar(select(func.count(CentrePackage.id))))
 
@@ -76,11 +69,9 @@ def master_key(db: Session) -> bytes:
         if _packages_exist(db):
             raise RuntimeError(f"The package master key is missing ({path}). Restore it from backup: "
                                "a new key could not unwrap existing packages.")
-        _create_once(path, AESGCM.generate_key(bit_length=256))
-    key = path.read_bytes()
-    if len(key) != 32:
-        raise RuntimeError(f"Package master key at {path} is not 32 bytes.")
-    return key
+        ensure_creatable(path, "The package master key")
+        create_once(path, AESGCM.generate_key(bit_length=256))
+    return read_key(path, "Package master key")
 
 
 def signing_key(db: Session) -> Ed25519PrivateKey:
@@ -90,10 +81,9 @@ def signing_key(db: Session) -> Ed25519PrivateKey:
         if _packages_exist(db):
             raise RuntimeError(f"The distribution signing key is missing ({path}). Restore it from backup: "
                                "a new key would not match existing package signatures.")
-        _create_once(path, Ed25519PrivateKey.generate().private_bytes_raw())
-    raw = path.read_bytes()
-    if len(raw) != 32:
-        raise RuntimeError(f"Distribution signing key at {path} is not 32 bytes.")
+        ensure_creatable(path, "The distribution signing key")
+        create_once(path, Ed25519PrivateKey.generate().private_bytes_raw())
+    raw = read_key(path, "Distribution signing key")
     return Ed25519PrivateKey.from_private_bytes(raw)
 
 
@@ -112,7 +102,23 @@ def package_dir() -> Path:
 
 
 def file_path(pkg: CentrePackage) -> Path:
+    """Local path of a package file (local storage only; tests use it to inspect or tamper with files)."""
     return package_dir() / pkg.file_name
+
+
+def read_file(pkg: CentrePackage) -> bytes | None:
+    """The sealed package bytes from the configured storage, or None if missing or unreachable."""
+    try:
+        return storage.get("packages", pkg.file_name)
+    except storage.StorageError:
+        return None
+
+
+def delete_file(file_name: str) -> None:
+    try:
+        storage.delete("packages", file_name)
+    except storage.StorageError:
+        pass  # a leftover superseded copy is never served (status check) — not worth failing the reissue
 
 
 def variant_mapping(db: Session, paper: Paper, v: PaperVariant) -> dict:
@@ -195,9 +201,7 @@ def build_package(db: Session, exam: Exam, paper: Paper, rnd: ApprovalRound, v: 
     signature = signer.sign(canonical_json(manifest).encode("utf-8")).hex()
 
     rel = f"{exam.code}/{code}.kvpkg"
-    path = package_dir() / rel
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(blob)
+    storage.put("packages", rel, blob)
 
     pkg = CentrePackage(
         code=code, exam_id=exam.id, paper_id=paper.id, round_id=rnd.id, centre_id=centre.id, variant_id=v.id,
@@ -294,8 +298,7 @@ def verify_package(db: Session, pkg: CentrePackage, exam: Exam, centre: Centre) 
     checks.append(_check("Current package", pkg.status != "superseded",
                          "Latest attempt for this centre" if pkg.status != "superseded" else "Replaced by a newer attempt"))
 
-    path = file_path(pkg)
-    blob = path.read_bytes() if path.exists() else None
+    blob = read_file(pkg)
     checks.append(_check("Package file present", blob is not None and len(blob) == pkg.size_bytes == m.get("size"),
                          f"{pkg.size_bytes:,} bytes" if blob is not None else "Missing on the server"))
     digest = sha256_hex(blob) if blob is not None else ""

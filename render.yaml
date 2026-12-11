@@ -1,0 +1,66 @@
+# Render Blueprint (Phase 12): the KAVACH FastAPI backend.
+# Secrets are NOT stored here: every "sync: false" value is entered once in the Render dashboard.
+# The backend keys are Render "Secret Files" (mounted read-only in /etc/secrets/), prepared locally with
+#   python -m scripts.prepare_cloud_keys     (see docs/DEPLOYMENT.md)
+services:
+  - type: web
+    name: kavach-api
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: backend
+    # requirements-cloud.txt = requirements.txt without PaddleOCR (too large for the free plan's 512 MB).
+    buildCommand: pip install --no-cache-dir -r requirements-cloud.txt
+    # The app runs Alembic migrations on start (init_db), then serves. One instance, so no migration race.
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*" --no-server-header
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: ENVIRONMENT
+        value: production
+      # Supabase Postgres connection string (Session pooler, port 5432). Never commit it.
+      - key: DATABASE_URL
+        sync: false
+      - key: STORAGE_BACKEND
+        value: supabase
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: STORAGE_BUCKET
+        value: kavach-private
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      # The Vercel URL, e.g. https://kavach.vercel.app (comma-separated if more than one).
+      - key: CORS_ORIGINS
+        sync: false
+      # Link used in notifications (the Vercel URL).
+      - key: APP_URL
+        sync: false
+      # Keys come only from secret files; production never creates a key by itself.
+      - key: DNA_KEY_FILE
+        value: /etc/secrets/paper-dna.key
+      - key: PACKAGE_KEY_FILE
+        value: /etc/secrets/package-master.key
+      - key: DISTRIBUTION_KEY_FILE
+        value: /etc/secrets/distribution.ed25519
+      - key: EVIDENCE_KEY_FILE
+        value: /etc/secrets/evidence.key
+      - key: TRUSTEE_KEY_DIR
+        value: /etc/secrets
+      # Optional integrations — leave empty to keep them in their labelled simulation/off modes.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_WHATSAPP_FROM
+        value: whatsapp:+14155238886
+      - key: TRUSTLINE_NUMBERS
+        sync: false
+      # This service's own https URL (Twilio webhooks + delivery receipts), e.g. https://kavach-api.onrender.com
+      - key: TRUSTLINE_PUBLIC_URL
+        sync: false

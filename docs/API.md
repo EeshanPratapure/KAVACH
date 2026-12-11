@@ -121,6 +121,7 @@ Phase 11. The two webhooks have no session by design: they require Twilio's `X-T
 | GET | `/api/trustline/events` | `trustline.read` | Inbound commands, receipts, refused and duplicate webhook calls |
 | POST | `/api/trustline/simulate` | `trustline.read` | Run a command as yourself; nothing is sent |
 | POST | `/api/trustline/test` | `trustline.manage` | Test message to an active account (default: yourself) |
+| POST | `/api/trustline/test-all` | `trustline.manage` | One test message to every linked WhatsApp number (409 if none) |
 | POST | `/api/trustline/retry` | `trustline.manage` | Retry due and failed messages now |
 | POST | `/api/trustline/reminders` | `papers.generate` | Remind trustees who have not decided (at most once an hour) |
 | POST | `/api/trustline/webhook/inbound` | Twilio signature | Read-only commands, answered with TwiML |

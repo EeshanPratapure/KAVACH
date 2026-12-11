@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from config import settings
 from database import SessionLocal
 from main import app
 from models import AuditLog, Centre, CentrePackage, PackageEvent, User
@@ -383,6 +384,7 @@ def test_operator_accounts_are_one_per_centre(client, second_operator):
     assert client.get("/api/centre/overview", headers=h).json()["code"] == username.removeprefix("op.").upper()
 
 
+@pytest.mark.skipif(not settings.is_sqlite, reason="SQLite's forward-only init_db; PostgreSQL uses Alembic")
 def test_startup_recreates_a_missing_index():
     """init_db adds indexes that an existing table lacks (create_all skips them)."""
     from database import engine, init_db

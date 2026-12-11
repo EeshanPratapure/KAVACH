@@ -91,6 +91,17 @@ def users_for_number(db: Session, number: str) -> list[User]:
     return [u for u in found.values() if u.is_active and number_for(u) == target]
 
 
+def linked_users(db: Session) -> list[User]:
+    """Every active account with a WhatsApp number configured — one account per distinct number."""
+    numbers = {normalise(n) for n in [*settings.trustline_number_map.values(), *settings.trustee_number_map.values(),
+                                      settings.twilio_controller_number] if n}
+    by_number: dict[str, User] = {}
+    for number in sorted(numbers):
+        for user in sorted(users_for_number(db, number), key=lambda u: u.id):
+            by_number.setdefault(number, user)
+    return list(by_number.values())
+
+
 def label(user: User) -> str:
     return f"{user.trustee.code} {user.trustee.name}" if user.trustee else f"{user.full_name} ({user.username})"
 
@@ -148,6 +159,8 @@ def enqueue(db: Session, *, event: str, users: list[User], title: str, body: str
 
 @event.listens_for(Session, "after_commit")
 def _after_commit(session: Session) -> None:
+    if session.in_nested_transaction():
+        return  # SQLAlchemy also fires this when a SAVEPOINT is released; send only after the real commit
     rows = session.info.pop("trustline_pending", None)
     if rows:
         ids = [r.id for r in rows if r.id]
@@ -157,6 +170,8 @@ def _after_commit(session: Session) -> None:
 
 @event.listens_for(Session, "after_rollback")
 def _after_rollback(session: Session) -> None:
+    if session.in_nested_transaction():
+        return  # a rolled-back SAVEPOINT (trustline_rules) trims its own messages
     session.info.pop("trustline_pending", None)
 
 

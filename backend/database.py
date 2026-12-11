@@ -1,4 +1,7 @@
-"""SQLite connection and session handling (SQLAlchemy 2.x)."""
+"""Database connection and session handling (SQLAlchemy 2.x).
+
+SQLite locally (backend/kavach.db, created and upgraded in place by init_db); PostgreSQL in the cloud
+(Phase 12), where the schema is owned by Alembic migrations (backend/migrations)."""
 
 import logging
 from collections.abc import Generator
@@ -10,17 +13,38 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from config import settings
 
-engine = create_engine(
-    settings.database_url,
-    connect_args={"check_same_thread": False},  # needed for SQLite + FastAPI threads
-)
+if settings.is_sqlite:
+    engine = create_engine(
+        settings.database_url,
+        connect_args={"check_same_thread": False},  # needed for SQLite + FastAPI threads
+    )
 
+    @event.listens_for(engine, "connect")
+    def _enable_sqlite_foreign_keys(dbapi_connection, _record) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+else:
+    engine = create_engine(
+        settings.database_url,  # credentials come only from the DATABASE_URL environment variable
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+        pool_pre_ping=True,  # drop connections the pooler closed while idle
+        pool_recycle=300,
+        pool_timeout=30,
+        # prepare_threshold=None: safe behind Supabase's connection pooler (no server-side prepared statements)
+        connect_args={"connect_timeout": 10, "prepare_threshold": None, "application_name": "kavach-api"},
+    )
 
-@event.listens_for(engine, "connect")
-def _enable_sqlite_foreign_keys(dbapi_connection, _record) -> None:
-    cursor = dbapi_connection.cursor()
-    cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.close()
+    @event.listens_for(engine, "connect")
+    def _session_utc(dbapi_connection, _record) -> None:
+        # Timestamps are stored as UTC and read back as UTC: the audit hash chain covers their exact text.
+        with dbapi_connection.cursor() as cursor:
+            cursor.execute("SET TIME ZONE 'UTC'")
+            if settings.db_schema:  # validated identifier (config.py); used by tests and rehearsals
+                cursor.execute(f'CREATE SCHEMA IF NOT EXISTS "{settings.db_schema}"')
+                cursor.execute(f'SET search_path TO "{settings.db_schema}"')
+        dbapi_connection.commit()
 
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
@@ -78,14 +102,36 @@ def transaction(db: Session):
 
 
 def init_db() -> None:
-    """Create all tables that do not exist yet, then add any new columns and indexes."""
+    """SQLite: create missing tables, then add any new columns and indexes.
+    PostgreSQL: bring the schema to the latest Alembic migration (idempotent)."""
     import models  # noqa: F401  (registers every model with Base)
 
+    if not settings.is_sqlite:
+        upgrade_postgres()
+        return
     Base.metadata.create_all(bind=engine)
     _drop_empty_legacy_tables()
     _rebuild_empty_stale_tables()
     _add_missing_columns()
     _create_missing_indexes()
+
+
+def alembic_config():
+    from pathlib import Path
+
+    from alembic.config import Config
+
+    here = Path(__file__).resolve().parent
+    cfg = Config(str(here / "alembic.ini"))
+    cfg.set_main_option("script_location", str(here / "migrations"))
+    return cfg
+
+
+def upgrade_postgres() -> None:
+    """Run Alembic migrations up to the latest revision (nothing happens when already current)."""
+    from alembic import command
+
+    command.upgrade(alembic_config(), "head")
 
 
 def _create_missing_indexes() -> None:

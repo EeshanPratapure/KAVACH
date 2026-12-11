@@ -11,7 +11,19 @@ from pathlib import Path
 import pytest
 
 _tmp = Path(tempfile.mkdtemp(prefix="kavach-test-"))
-os.environ["DATABASE_URL"] = f"sqlite:///{(_tmp / 'test.db').as_posix()}"
+# Phase 12: KAVACH_TEST_DATABASE_URL runs the same suite against PostgreSQL, inside a throwaway schema
+# (dropped and recreated at the start of every run; "public" is refused). Default: a temp SQLite file.
+_PG_URL = os.environ.get("KAVACH_TEST_DATABASE_URL", "")
+_PG_SCHEMA = os.environ.get("KAVACH_TEST_DB_SCHEMA", "kavach_test")
+if _PG_URL:
+    assert _PG_SCHEMA != "public", "Tests never run in the public schema."
+    os.environ["DATABASE_URL"] = _PG_URL
+    os.environ["DB_SCHEMA"] = _PG_SCHEMA
+else:
+    os.environ["DATABASE_URL"] = f"sqlite:///{(_tmp / 'test.db').as_posix()}"
+    os.environ["DB_SCHEMA"] = ""
+os.environ["ENVIRONMENT"] = "development"
+os.environ["STORAGE_BACKEND"] = "local"
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["DNA_KEY_FILE"] = str(_tmp / "paper-dna.key")
 os.environ["TRUSTEE_KEY_DIR"] = str(_tmp / "trustee-keys")
@@ -37,6 +49,13 @@ import sample_data.accounts as accounts  # noqa: E402
 
 accounts.ACCOUNTS_FILE = _tmp / "demo-accounts.txt"
 accounts.OPERATORS_FILE = _tmp / "centre-operators.txt"
+
+if _PG_URL:
+    from database import engine as _engine  # noqa: E402
+
+    with _engine.begin() as _conn:  # a fresh, empty schema for this run
+        _conn.exec_driver_sql(f'DROP SCHEMA IF EXISTS "{_PG_SCHEMA}" CASCADE')
+        _conn.exec_driver_sql(f'CREATE SCHEMA "{_PG_SCHEMA}"')
 
 from main import app  # noqa: E402
 

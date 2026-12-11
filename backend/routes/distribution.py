@@ -165,7 +165,7 @@ def _package(db: Session, package_id: int) -> tuple[CentrePackage, Exam]:
 def retry_package(package_id: int, data: RetryIn, db: Session = Depends(get_db),
                   user: User = Depends(can_manage)) -> PackageOut:
     pkg, exam = _package(db, package_id)
-    old_file, previous = svc.file_path(pkg), pkg.status
+    old_file, previous = pkg.file_name, pkg.status
     actor = actor_label(user)
     with transaction(db):
         new = svc.retry(db, exam, pkg, actor, data.reason.strip())
@@ -178,7 +178,7 @@ def retry_package(package_id: int, data: RetryIn, db: Session = Depends(get_db),
                   severity="warning", details={"replaces": pkg.code, "centre": pkg.centre.code,
                                                "previous_status": previous, "reason": data.reason.strip()},
                   commit=False)
-    old_file.unlink(missing_ok=True)  # the replaced sealed copy is no longer served
+    svc.delete_file(old_file)  # the replaced sealed copy is no longer served
     return _pkg_out(new, exam)
 
 
@@ -211,14 +211,14 @@ def controller_file(package_id: int, db: Session = Depends(get_db), user: User =
     pkg, _exam_row = _package(db, package_id)
     if pkg.mode != "offline" or pkg.status == "superseded":
         raise HTTPException(409, "Only a current offline package can be exported for physical transfer.")
-    path = svc.file_path(pkg)
-    if not path.exists():
+    blob = svc.read_file(pkg)
+    if blob is None:
         raise HTTPException(503, "The package file is missing on the server — reissue the package.")
     with transaction(db):
         svc.add_event(db, pkg, kind="export", outcome="ok", actor=actor_label(user), user=user)
         log_event(db, category="distribution", action="Offline package exported", actor=actor_label(user),
                   target=pkg.code, details={"centre": pkg.centre.code}, commit=False)
-    return Response(path.read_bytes(), media_type="application/octet-stream", headers={
+    return Response(blob, media_type="application/octet-stream", headers={
         "Content-Disposition": f'attachment; filename="{pkg.code}.kvpkg"', "Cache-Control": "no-store"})
 
 
@@ -285,13 +285,12 @@ def download_package(package_id: int, request: Request, db: Session = Depends(ge
         raise HTTPException(410, "This package was replaced by a newer one. Refresh to get the current package.")
     if pkg.mode != "online":
         raise HTTPException(409, "Offline centres receive their package by recorded physical transfer.")
-    path = svc.file_path(pkg)
-    if not path.exists():
+    blob = svc.read_file(pkg)
+    if blob is None:
         with transaction(db):
             svc.add_event(db, pkg, kind="download", outcome="failed", actor=actor, user=user,
                           detail={"error": "file missing on server"})
         raise HTTPException(503, "The package file is unavailable. The Exam Controller has been shown the failure.")
-    blob = path.read_bytes()
     size = len(blob)
     etag = f'"{pkg.ciphertext_sha256}"'
     start, end, status_code = 0, size - 1, 200

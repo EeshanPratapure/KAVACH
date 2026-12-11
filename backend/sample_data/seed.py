@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from config import settings
 from database import Base, SessionLocal, engine, init_db
 from models import Centre, Question, Setter, Topic, Trustee
 from sample_data.accounts import seed_accounts
@@ -197,12 +198,21 @@ def seed_audit(db: Session, status_counts: dict) -> None:
 def seed(reset: bool = False) -> bool:
     """Returns True if data was written."""
     if reset:
+        if settings.is_production:
+            raise RuntimeError("Refusing to reset a production database.")
         import models  # noqa: F401
         Base.metadata.drop_all(bind=engine)
+        if not settings.is_sqlite:
+            with engine.begin() as conn:  # let Alembic recreate the schema from scratch
+                conn.exec_driver_sql("DROP TABLE IF EXISTS alembic_version")
     init_db()
     rng = random.Random(RNG_SEED)
     with SessionLocal() as db:
         wrote = False
+        if settings.is_production and not db.scalar(select(func.count(Centre.id))):
+            # Never invent sample data or demo passwords in production: the real data is migrated in.
+            print("KAVACH: the production database is empty. Migrate the data first (docs/DEPLOYMENT.md).")
+            return False
         if not db.scalar(select(func.count(Centre.id))):
             topics = [Topic(code=code, name=name, description=desc) for code, name, desc, _ in TOPICS]
             db.add_all(topics)

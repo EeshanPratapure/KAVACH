@@ -71,7 +71,10 @@ import type {
   VerifyReport,
 } from "@/lib/types";
 
-export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+/** Where the browser sends API requests. "same-origin" (the Vercel deployment) means this site's own /api/*,
+ *  which Next.js forwards to the backend (KAVACH_API_ORIGIN) so the session cookie stays first-party. */
+const RAW_API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_BASE_URL = RAW_API_URL === "same-origin" ? "" : RAW_API_URL.replace(/\/$/, "");
 
 export class ApiError extends Error {
   constructor(
@@ -129,7 +132,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutM
     if (err instanceof DOMException && err.name === "AbortError") {
       throw new ApiError("The KAVACH API did not respond in time.");
     }
-    throw new ApiError(`Cannot reach the KAVACH API at ${API_BASE_URL}. Is the backend running?`);
+    throw new ApiError(`Cannot reach the KAVACH API at ${API_BASE_URL || "this site's /api"}. Is the backend running?`);
   } finally {
     clearTimeout(timer);
   }
@@ -312,6 +315,8 @@ export const api = {
   trustlineEvents: () => apiFetch<TrustlineEventInfo[]>("/api/trustline/events?limit=8"),
   trustlineSimulate: (text: string) => send<TrustlineSimulation>("/api/trustline/simulate", "POST", { text }),
   trustlineTest: () => send<TrustlineMessage>("/api/trustline/test", "POST", {}),
+  /** One test message to every linked WhatsApp number. */
+  trustlineTestAll: () => send<TrustlineMessage[]>("/api/trustline/test-all", "POST", {}),
   trustlineRetry: () => send<TrustlineCount>("/api/trustline/retry", "POST"),
   trustlineReminders: () => send<TrustlineCount>("/api/trustline/reminders", "POST"),
   myNotifications: () => apiFetch<NotificationInfo[]>("/api/notifications/mine"),

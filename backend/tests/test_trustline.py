@@ -369,6 +369,26 @@ def test_delivery_receipts_update_status_once_and_never_go_backwards(anon, clien
     assert signed(anon, "/webhook/status", {"MessageSid": "SMUNKNOWN", "MessageStatus": "delivered"}).status_code == 204
 
 
+def test_test_all_reaches_every_linked_number_once(client, auth, anon, live):
+    assert client.post(f"{API}/test-all", json={}).status_code == 403  # controller
+    assert client.post(f"{API}/test-all", headers=auth("trustee1"), json={}).status_code == 403
+    assert anon.post(f"{API}/test-all", json={}).status_code == 401
+    before = len(live.calls)
+    r = client.post(f"{API}/test-all", headers=auth("admin"), json={})
+    assert r.status_code == 201, r.text
+    sent = r.json()
+    assert len(sent) == len(set(NUMBERS.values())) and all(m["status"] == "queued" for m in sent)
+    to = [c["To"] for c in live.calls[before:]]
+    assert sorted(to) == sorted(f"whatsapp:{n}" for n in NUMBERS.values())  # each linked phone exactly once
+
+
+def test_test_all_needs_linked_numbers(client, auth, monkeypatch):
+    for name in ("trustline_numbers", "twilio_trustee_numbers", "twilio_controller_number"):
+        monkeypatch.setattr(settings, name, "")
+    r = client.post(f"{API}/test-all", headers=auth("admin"), json={})
+    assert r.status_code == 409 and "TRUSTLINE_NUMBERS" in r.json()["detail"]
+
+
 def test_failed_sends_are_retried_then_reported(client, auth, live):
     live.replies = [(503, {"message": "Service unavailable"})]
     r = client.post(f"{API}/test", headers=auth("admin"), json={})

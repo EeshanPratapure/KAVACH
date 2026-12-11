@@ -1,0 +1,4 @@
+# Never upload local env files or build output to Vercel (it builds from source).
+.env*
+.next
+node_modules

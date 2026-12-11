@@ -42,7 +42,9 @@ from config import settings
 from models import DnaPaperRecord, DnaRegistryEntry, EvidenceFile, Exam, Paper, PaperVariant
 from services import paper_dna as dna
 from services import paper_generator as gen
+from services import storage
 from utils.hashing import canonical_json, sha256_hex
+from utils.keyfile import create_once, ensure_creatable, read_key
 
 ENGINE = "KAVACH Paper DNA matcher v1"
 DISCLAIMER = ("Investigative lead only. A match shows which registered paper variant the evidence most "
@@ -233,16 +235,9 @@ def verify_record(record: DnaPaperRecord) -> dict:
 def _evidence_key() -> bytes:
     path = Path(settings.evidence_key_file)
     if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            with open(path, "xb") as f:
-                f.write(AESGCM.generate_key(bit_length=256))
-        except FileExistsError:
-            pass
-    key = path.read_bytes()
-    if len(key) != 32:
-        raise RuntimeError(f"Evidence key at {path} is not 32 bytes.")
-    return key
+        ensure_creatable(path, "The evidence key")
+        create_once(path, AESGCM.generate_key(bit_length=256))
+    return read_key(path, "Evidence key")
 
 
 def evidence_aad(inv_code: str, sha256: str) -> bytes:
@@ -252,19 +247,20 @@ def evidence_aad(inv_code: str, sha256: str) -> bytes:
 def store_evidence(inv_code: str, data: bytes, sha256: str) -> tuple[str, bytes, str]:
     key = _evidence_key()
     nonce = os.urandom(12)
-    folder = Path(settings.evidence_dir) / inv_code
-    folder.mkdir(parents=True, exist_ok=True)
     name = f"{inv_code}/{uuid.uuid4().hex}.kvev"
-    (Path(settings.evidence_dir) / name).write_bytes(AESGCM(key).encrypt(nonce, data, evidence_aad(inv_code, sha256)))
+    storage.put("evidence", name, AESGCM(key).encrypt(nonce, data, evidence_aad(inv_code, sha256)))
     return name, nonce, dna.key_id(key)
 
 
 def read_evidence(inv_code: str, ev: EvidenceFile) -> bytes:
-    path = Path(settings.evidence_dir) / ev.stored_name
-    if not path.is_file():
+    try:
+        blob = storage.get("evidence", ev.stored_name)
+    except storage.StorageError as exc:
+        raise HTTPException(503, "Evidence storage is unreachable. Try again shortly.") from exc
+    if blob is None:
         raise HTTPException(410, "The stored evidence file is missing.")
     try:
-        data = AESGCM(_evidence_key()).decrypt(ev.nonce, path.read_bytes(), evidence_aad(inv_code, ev.sha256))
+        data = AESGCM(_evidence_key()).decrypt(ev.nonce, blob, evidence_aad(inv_code, ev.sha256))
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(500, "The stored evidence failed its integrity check (altered file or wrong key).") from exc
     if sha256_hex(data) != ev.sha256:

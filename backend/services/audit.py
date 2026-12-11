@@ -8,11 +8,25 @@ the whole chain.
 
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from models import AuditLog
 from utils.hashing import GENESIS_HASH, canonical_json, sha256_hex
+
+# Phase 12: two concurrent requests could read the same "last" entry and fork the chain. Each append
+# therefore takes a write lock BEFORE reading the last entry, held until the transaction ends:
+# PostgreSQL - a transaction-level advisory lock (works across workers and instances);
+# SQLite - a no-op UPDATE, which makes the driver begin the transaction and take SQLite's write lock.
+_AUDIT_LOCK_KEY = 0x4B415641  # "KAVA"
+
+
+def _lock_chain(db: Session) -> None:
+    dialect = db.get_bind().dialect.name
+    if dialect == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _AUDIT_LOCK_KEY})
+    elif dialect == "sqlite":
+        db.execute(text("UPDATE audit_logs SET id = id WHERE 0"))
 
 
 def _entry_payload(entry: AuditLog) -> str:
@@ -48,6 +62,7 @@ def log_event(
     timestamp: datetime | None = None,
     commit: bool = True,
 ) -> AuditLog:
+    _lock_chain(db)
     last = db.scalar(select(AuditLog).order_by(AuditLog.id.desc()).limit(1))
     prev_hash = last.entry_hash if last else GENESIS_HASH
     entry = AuditLog(

@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from config import settings
 from utils.hashing import canonical_json, sha256_hex
+from utils.keyfile import create_once, ensure_creatable, read_key
 
 ALGORITHM = "AES-256-GCM"
 LETTERS = "ABCD"
@@ -35,16 +36,9 @@ def load_key() -> bytes:
     """Read the Paper DNA key, creating a random one the first time."""
     path = _key_path()
     if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            with open(path, "xb") as f:  # "x": never overwrite an existing key
-                f.write(AESGCM.generate_key(bit_length=256))
-        except FileExistsError:
-            pass
-    key = path.read_bytes()
-    if len(key) != 32:
-        raise RuntimeError(f"Paper DNA key at {path} is not 32 bytes.")
-    return key
+        ensure_creatable(path, "The Paper DNA key")
+        create_once(path, AESGCM.generate_key(bit_length=256))  # never overwrites an existing key
+    return read_key(path, "Paper DNA key")
 
 
 def key_id(key: bytes) -> str:

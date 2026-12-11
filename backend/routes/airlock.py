@@ -176,15 +176,15 @@ def centre_package_file(package_id: int, db: Session = Depends(get_db), user: Us
         _refuse_other_centre(db, user, "package", pkg.code, pkg.centre.code)
     if pkg.status == "superseded":
         raise HTTPException(410, "This package was replaced. Refresh the vault.")
-    path = dist.file_path(pkg)
-    if not path.exists():
+    blob = dist.read_file(pkg)
+    if blob is None:
         raise HTTPException(503, "The package file is unavailable on the server.")
     with transaction(db):
         dist.add_event(db, pkg, kind="download", outcome="ok", actor=actor_label(user), user=user,
                        bytes_served=pkg.size_bytes, detail={"channel": "airlock advance download"})
         log_event(db, category="distribution", action="AIRLOCK package downloaded in advance", actor=actor_label(user),
                   target=pkg.code, details={"centre": centre.code}, commit=False)
-    return Response(path.read_bytes(), media_type="application/octet-stream", headers={
+    return Response(blob, media_type="application/octet-stream", headers={
         "Content-Disposition": f'attachment; filename="{pkg.code}.kvpkg"', "Cache-Control": "no-store"})
 
 

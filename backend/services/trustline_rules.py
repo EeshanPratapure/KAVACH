@@ -13,7 +13,7 @@ import logging
 from datetime import timedelta
 from typing import Callable
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from models import AuditLog, AuthorizationCapsule, Centre, CentrePackage, Exam, Question, Setter, User
@@ -145,7 +145,7 @@ def package_verified(db: Session, e: AuditLog) -> None:
     exam = db.scalar(select(Exam).where(Exam.code == e.details.get("exam", "")))
     if exam is None:
         return
-    total, done = db.execute(select(func.count(), func.sum(CentrePackage.status == "verified")).where(
+    total, done = db.execute(select(func.count(), func.sum(case((CentrePackage.status == "verified", 1), else_=0))).where(
         CentrePackage.exam_id == exam.id, CentrePackage.mode == "online", CentrePackage.status != "superseded")).one()
     if total and done == total:
         enqueue(db, event="distribution", users=by_role(db, "EXAM_CONTROLLER"), title=f"All online centres verified",
@@ -257,7 +257,18 @@ def on_audit_event(db: Session, e: AuditLog) -> None:
         rule = incident  # any other critical security event (wrong-centre access, voided round, rejected sync…)
     if rule is None:
         return
+    pending = db.info.setdefault("trustline_pending", [])
+    queued_before = len(pending)
+    savepoint = db.get_bind().dialect.name == "postgresql"
     try:
-        rule(db, e)
+        if savepoint:
+            # Phase 12: in PostgreSQL a failed statement aborts the whole transaction, so a rule runs inside a
+            # savepoint — if it fails, only its own changes roll back and the action being logged still commits.
+            with db.begin_nested():
+                rule(db, e)
+        else:
+            rule(db, e)
     except Exception:  # noqa: BLE001 — never let a notification break the action being logged
+        if savepoint:
+            del pending[queued_before:]  # rolled back with the savepoint: never try to send them
         logger.exception("TRUSTLINE rule failed for %r", e.action)

@@ -19,6 +19,10 @@ from services.trustline import start_worker
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # Phase 12: a production deployment refuses to start with settings that are unsafe or would lose data.
+    problems = settings.production_problems()
+    if problems:
+        raise RuntimeError("Unsafe production settings:\n- " + "\n- ".join(problems))
     # Create tables and load sample data the first time the app starts.
     if seed():
         print("KAVACH: database was empty — sample data loaded.")

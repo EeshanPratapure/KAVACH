@@ -31,7 +31,7 @@ class CentrePackage(Base):
         UniqueConstraint("paper_id", "centre_id", "attempt", name="uq_package_attempt"),
         # At most one live (not superseded) package per paper and centre.
         Index("uq_package_active", "paper_id", "centre_id", unique=True,
-              sqlite_where=text("status != 'superseded'")),
+              sqlite_where=text("status != 'superseded'"), postgresql_where=text("status != 'superseded'")),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from config import settings
 from utils.hashing import canonical_json, sha256_hex
+from utils.keyfile import create_once, ensure_creatable, read_key
 
 ALGORITHM = "Ed25519"
 PAYLOAD_TYPE = "KAVACH-TRUSTEE-DECISION"
@@ -49,15 +50,9 @@ def ensure_key(trustee) -> Ed25519PrivateKey:
         if trustee.public_key:
             raise RuntimeError(f"The signing key for trustee {trustee.code} is missing ({path}). "
                                "Restore it from backup; a new key would not match existing signatures.")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            with open(path, "xb") as f:  # never overwrite an existing key
-                f.write(Ed25519PrivateKey.generate().private_bytes_raw())
-        except FileExistsError:
-            pass
-    raw = path.read_bytes()
-    if len(raw) != 32:
-        raise RuntimeError(f"Signing key for trustee {trustee.code} at {path} is not 32 bytes.")
+        ensure_creatable(path, f"The signing key for trustee {trustee.code}")
+        create_once(path, Ed25519PrivateKey.generate().private_bytes_raw())  # never overwrites
+    raw = read_key(path, f"Signing key for trustee {trustee.code}")
     private = Ed25519PrivateKey.from_private_bytes(raw)
     public = _public_hex(private)
     if trustee.public_key is None:

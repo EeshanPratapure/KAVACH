@@ -1,0 +1,20 @@
+# Cloud (Render free plan) dependencies: everything the API imports, WITHOUT PaddleOCR.
+# PaddleOCR/PaddlePaddle need far more than the free plan's 512 MB of memory, so the cloud backend
+# reads text-based PDFs only; image and scanned-PDF OCR return a clear "not available" message.
+# Local development keeps the full requirements.txt (with PaddleOCR).
+fastapi==0.167.0
+starlette==1.10.0
+uvicorn==0.56.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-dotenv==1.2.4
+python-multipart==0.0.34
+SQLAlchemy==2.1.10
+alembic==1.17.2
+psycopg[binary]==3.2.13
+httpx==0.29.0
+cryptography==51.0.1
+pillow==13.0.0
+pymupdf==2.2
+RapidFuzz==3.14.7
+google-genai==3.9.0

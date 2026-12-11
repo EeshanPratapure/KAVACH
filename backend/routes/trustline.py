@@ -133,6 +133,24 @@ def test_message(data: TestMessageRequest, db: Session = Depends(get_db),
     return _msg(rows[0])
 
 
+@router.post("/test-all", response_model=list[TrustlineMessage], status_code=201)
+def test_message_all(db: Session = Depends(get_db),
+                     user: User = Depends(require("trustline.manage"))) -> list[TrustlineMessage]:
+    """One test message to every linked WhatsApp number (each phone that joined the sandbox and is listed in
+    TRUSTLINE_NUMBERS), so an admin can check them all at once."""
+    targets = tl.linked_users(db)
+    if not targets:
+        raise HTTPException(409, "No WhatsApp numbers are linked. Add them to TRUSTLINE_NUMBERS in backend/.env.")
+    with transaction(db):
+        rows = tl.enqueue(db, event="trustline.test", users=targets, title="TRUSTLINE test message",
+                          body=f"TRUSTLINE test message requested by {user.username}. No action is needed.",
+                          category="integration")
+        log_event(db, category="trustline", action="TRUSTLINE test message sent", actor=actor_label(user),
+                  target=", ".join(t.username for t in targets),
+                  details={"recipients": len(rows), "to": [r.to_masked for r in rows]}, commit=False)
+    return [_msg(r) for r in rows]
+
+
 @router.post("/retry", response_model=CountResult)
 def retry(db: Session = Depends(get_db), user: User = Depends(require("trustline.manage"))) -> CountResult:
     n = tl.retry_due(db, include_failed=True)
