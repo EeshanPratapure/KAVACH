@@ -9,7 +9,7 @@ interface PageHeaderProps {
   title: string;
   description?: string;
   icon?: LucideIcon;
-  /** Small label above the title, e.g. "Module 03". */
+  /** Small label above the title, e.g. "Audit · Paper DNA". */
   eyebrow?: ReactNode;
   actions?: ReactNode;
   className?: string;

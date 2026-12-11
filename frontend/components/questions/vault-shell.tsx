@@ -75,7 +75,6 @@ function VaultHeader() {
     <>
       <PageHeader
         title="Question Vault"
-        eyebrow="Module 02"
         icon={item?.icon}
         description="Write, generate and import multiple-choice questions. Every question is checked for duplicates and must be approved by a reviewer before the paper generator can use it."
         actions={

@@ -19,7 +19,6 @@ export function ModulePlaceholder({ href }: { href: string }) {
     <div className="flex flex-col gap-8">
       <PageHeader
         icon={item.icon}
-        eyebrow={item.module ? `Module ${String(item.module).padStart(2, "0")}` : undefined}
         title={item.title}
         description={item.description}
         actions={
